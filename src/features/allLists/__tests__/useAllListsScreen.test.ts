@@ -21,6 +21,7 @@ vi.mock('@/features/items/itemApi', () => ({
   readdPurchasedItem: vi.fn(),
   reorderItem: vi.fn(),
   moveItemToList: vi.fn(),
+  moveItemToListOffline: vi.fn(),
   addItem: vi.fn(),
   uncheckItem: vi.fn(),
   deleteItem: vi.fn(),
@@ -482,6 +483,43 @@ describe('useAllListsScreen', () => {
         'Položku medzičasom presunul niekto iný.',
         'error',
       )
+    })
+
+    it('moves through the cached batch while offline and reports a refused write', async () => {
+      const consoleErrorSpy = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+      const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      vi.mocked(itemApi.moveItemToListOffline).mockResolvedValue({
+        ok: true,
+        committed: Promise.reject(new Error('denied')),
+      })
+      const { result } = renderScreen()
+      const draggedItem = makeItem({ id: 'a' })
+      emit('list-1', [draggedItem])
+      emit('list-2', [])
+
+      await act(async () => {
+        result.current.drag.handleDragEnd(
+          makeDragEndEvent('a', 'list-1', 'list-body-list-2'),
+        )
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      expect(mockedMoveItemToList).not.toHaveBeenCalled()
+      expect(itemApi.moveItemToListOffline).toHaveBeenCalledWith(
+        'list-1',
+        'list-2',
+        draggedItem,
+        1,
+      )
+      expect(mockedNotify).toHaveBeenCalledWith(
+        'Presun sa nepodarilo.',
+        'error',
+      )
+      onLine.mockRestore()
+      consoleErrorSpy.mockRestore()
     })
 
     it('shows a generic toast and logs when moveItemToList rejects', async () => {

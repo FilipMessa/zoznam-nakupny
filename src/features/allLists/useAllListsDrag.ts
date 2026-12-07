@@ -1,6 +1,11 @@
 import { useCallback, useState } from 'react'
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core'
-import { moveItemToList, reorderItem } from '@/features/items/itemApi'
+import {
+  moveItemToList,
+  moveItemToListOffline,
+  reorderItem,
+} from '@/features/items/itemApi'
+import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { notify } from '@/lib/toaster'
 import {
   MOVE_FAILED_MESSAGE,
@@ -12,8 +17,8 @@ import type { ActiveItem, ShoppingItem } from '@/features/items/types'
 
 // Drag-and-drop orchestration for the shared DndContext: tracks the dragged
 // item for <DragOverlay> and turns a finished drag into the right write
-// (single-document fractional reorder within a list, or the transactional
-// cross-list move -- ADR 0003).
+// (single-document fractional reorder within a list, or the cross-list
+// move -- transactional online, a cached batch offline; ADR 0003).
 export function useAllListsDrag(
   activeItemsByList: ReadonlyMap<string, ActiveItem[]>,
 ) {
@@ -25,6 +30,7 @@ export function useAllListsDrag(
   // Without an overlay, a cross-list drag would visually snap back to its
   // origin mid-drag even though the resulting write is still correct.
   const [draggedItem, setDraggedItem] = useState<ShoppingItem | null>(null)
+  const isOnline = useOnlineStatus()
 
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
@@ -62,16 +68,16 @@ export function useAllListsDrag(
           },
         )
       } else if (plan.type === 'move') {
-        moveItemToList(
-          plan.sourceListId,
-          plan.destListId,
-          plan.item,
-          plan.newOrder,
-        )
+        const move = isOnline ? moveItemToList : moveItemToListOffline
+        move(plan.sourceListId, plan.destListId, plan.item, plan.newOrder)
           .then((result) => {
             if (!result.ok) {
               notify(moveConflictMessage(result.reason), 'error')
+              return
             }
+            // Offline the move is already on screen; this only reports a
+            // write the server later refuses.
+            return result.committed
           })
           .catch((error: unknown) => {
             console.error('Failed to move item between lists', error)
@@ -79,7 +85,7 @@ export function useAllListsDrag(
           })
       }
     },
-    [activeItemsByList],
+    [activeItemsByList, isOnline],
   )
 
   return { draggedItem, handleDragStart, handleDragEnd, handleDragCancel }

@@ -5,8 +5,11 @@ export type ShoppingItemStatus = 'active' | 'done'
 /** Why adding an item failed (shown by AddItemForm). */
 export type AddItemError = 'unknown'
 
+/** `committed` is only there for an offline move: the write is already in
+ * the local cache and this is what waits for the server. */
 export type MoveItemResult =
-  { ok: true } | { ok: false; reason: 'source-missing' | 'dest-list-missing' }
+  | { ok: true; committed?: Promise<void> }
+  | { ok: false; reason: 'source-missing' | 'dest-list-missing' }
 
 /** An Item deleted by clearing the Done section, kept whole (its raw
  * document data, timestamps included) so the undo can write it back exactly

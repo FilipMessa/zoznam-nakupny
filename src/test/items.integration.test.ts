@@ -25,6 +25,8 @@ import {
   setDoc,
   Timestamp,
   writeBatch,
+  disableNetwork,
+  enableNetwork,
 } from 'firebase/firestore'
 import {
   beforeAll,
@@ -45,6 +47,7 @@ import {
   clearDoneItems,
   restoreDeletedItems,
   moveItemToList,
+  moveItemToListOffline,
   readdPurchasedItem,
 } from '@/features/items/itemApi'
 import { deleteList } from '@/features/lists/listApi'
@@ -733,6 +736,113 @@ describe('itemApi (emulator)', () => {
       expect(result).toEqual({ ok: false, reason: 'dest-list-missing' })
       const sourceDoc = await getItemDocAsAdmin('list-1', 'item-1')
       expect(sourceDoc.exists()).toBe(true)
+    })
+  })
+
+  describe('moveItemToListOffline', () => {
+    async function seedMovableItem(uid: string) {
+      const createdAt = Timestamp.now()
+      await seedItemAsAdmin('list-1', 'item-1', {
+        text: 'mlieko',
+        quantity: '0,5 l',
+        status: 'active',
+        activeOrder: 1,
+        completedAt: null,
+        completedBy: null,
+        createdBy: uid,
+        createdAt,
+        updatedAt: createdAt,
+      })
+      return makeShoppingItem('item-1', {
+        createdBy: uid,
+        createdAt,
+        updatedAt: createdAt,
+      })
+    }
+
+    // The app's listeners keep both documents in the cache; here a plain
+    // read does the same before the network goes away.
+    // The client (and its cache) is shared by the whole suite, so the
+    // "missing" cases below use ids no other test reads.
+    async function cacheThenGoOffline(paths: string[]) {
+      for (const path of paths) {
+        await getDoc(doc(db, path))
+      }
+      await disableNetwork(db)
+    }
+
+    afterEach(async () => {
+      await enableNetwork(db)
+    })
+
+    it('moves the item from the cache without the server and syncs on reconnect', async () => {
+      const uid = await signInAsMember()
+      await seedListAsAdmin('list-1', { name: 'Groceries' })
+      await seedListAsAdmin('list-2', { name: 'Household' })
+      const item = await seedMovableItem(uid)
+      await cacheThenGoOffline([
+        `families/${FAMILY_ID}/lists/list-1/items/item-1`,
+        `families/${FAMILY_ID}/lists/list-2`,
+      ])
+
+      const result = await moveItemToListOffline(
+        'list-1',
+        'list-2',
+        item,
+        4,
+        db,
+      )
+
+      expect(result.ok).toBe(true)
+      // Still only local: the server has not seen the move yet.
+      expect((await getItemDocAsAdmin('list-1', 'item-1')).exists()).toBe(true)
+
+      await enableNetwork(db)
+      await (result.ok ? result.committed : undefined)
+
+      expect((await getItemDocsAsAdmin('list-1')).size).toBe(0)
+      const destDoc = await getItemDocAsAdmin('list-2', 'item-1')
+      expect(destDoc.data()).toMatchObject({
+        text: 'mlieko',
+        quantity: '0,5 l',
+        createdBy: uid,
+        activeOrder: 4,
+      })
+    })
+
+    it('returns dest-list-missing when the cache does not hold the destination list', async () => {
+      const uid = await signInAsMember()
+      await seedListAsAdmin('list-1', { name: 'Groceries' })
+      const item = await seedMovableItem(uid)
+      await cacheThenGoOffline([
+        `families/${FAMILY_ID}/lists/list-1/items/item-1`,
+      ])
+
+      const result = await moveItemToListOffline(
+        'list-1',
+        'list-never-cached',
+        item,
+        1,
+        db,
+      )
+
+      expect(result).toEqual({ ok: false, reason: 'dest-list-missing' })
+    })
+
+    it('returns source-missing when the cache does not hold the item', async () => {
+      const uid = await signInAsMember()
+      await seedListAsAdmin('list-2', { name: 'Household' })
+      await cacheThenGoOffline([`families/${FAMILY_ID}/lists/list-2`])
+
+      const result = await moveItemToListOffline(
+        'list-1',
+        'list-2',
+        makeShoppingItem('item-never-cached', { createdBy: uid }),
+        1,
+        db,
+      )
+
+      expect(result).toEqual({ ok: false, reason: 'source-missing' })
     })
   })
 

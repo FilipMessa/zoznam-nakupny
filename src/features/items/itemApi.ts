@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocFromCache,
   getDocs,
   onSnapshot,
   orderBy,
@@ -15,6 +16,7 @@ import {
   increment,
   where,
   writeBatch,
+  type DocumentReference,
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore'
@@ -356,21 +358,80 @@ export async function moveItemToList(
       return { ok: false, reason: 'dest-list-missing' }
     }
 
-    const { text, quantity } = sourceSnap.data() as ItemDetails
     transaction.delete(sourceItemRef)
-    transaction.set(destItemRef, {
-      text,
-      ...(quantity && { quantity }),
-      status: item.status,
-      activeOrder: destActiveOrder,
-      completedAt: item.completedAt,
-      completedBy: item.completedBy,
-      createdBy: item.createdBy,
-      ...(item.createdByName && { createdByName: item.createdByName }),
-      createdAt: item.createdAt,
-      updatedAt: serverTimestamp(),
-    })
+    transaction.set(
+      destItemRef,
+      movedItemData(sourceSnap.data() as ItemDetails, item, destActiveOrder),
+    )
 
     return { ok: true }
   })
+}
+
+// The offline counterpart of moveItemToList: transactions need the server,
+// so this checks the same two things against the local cache and queues a
+// plain batch. It resolves without the server (`committed` waits for it),
+// like every other offline write. The price is ADR 0003's race protection:
+// a move queued offline is applied as-is on reconnect, whatever other
+// Members did meanwhile.
+export async function moveItemToListOffline(
+  sourceListId: string,
+  destListId: string,
+  item: ShoppingItem,
+  destActiveOrder: number,
+  firestore: Firestore = db,
+): Promise<MoveItemResult> {
+  const sourceItemRef = doc(
+    firestore,
+    itemsCollectionPath(sourceListId),
+    item.id,
+  )
+  const destListRef = doc(firestore, LISTS_COLLECTION_PATH, destListId)
+  const destItemRef = doc(firestore, itemsCollectionPath(destListId), item.id)
+
+  const sourceSnap = await getCachedDoc(sourceItemRef)
+  if (!sourceSnap?.exists()) {
+    return { ok: false, reason: 'source-missing' }
+  }
+  const destListSnap = await getCachedDoc(destListRef)
+  if (!destListSnap?.exists()) {
+    return { ok: false, reason: 'dest-list-missing' }
+  }
+
+  const batch = writeBatch(firestore)
+  batch.delete(sourceItemRef)
+  batch.set(
+    destItemRef,
+    movedItemData(sourceSnap.data() as ItemDetails, item, destActiveOrder),
+  )
+  return { ok: true, committed: batch.commit() }
+}
+
+// getDocFromCache rejects for a document the cache has never seen; for the
+// move that is the same as "missing".
+async function getCachedDoc(ref: DocumentReference) {
+  try {
+    return await getDocFromCache(ref)
+  } catch {
+    return null
+  }
+}
+
+function movedItemData(
+  { text, quantity }: ItemDetails,
+  item: ShoppingItem,
+  destActiveOrder: number,
+) {
+  return {
+    text,
+    ...(quantity && { quantity }),
+    status: item.status,
+    activeOrder: destActiveOrder,
+    completedAt: item.completedAt,
+    completedBy: item.completedBy,
+    createdBy: item.createdBy,
+    ...(item.createdByName && { createdByName: item.createdByName }),
+    createdAt: item.createdAt,
+    updatedAt: serverTimestamp(),
+  }
 }
