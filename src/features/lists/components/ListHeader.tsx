@@ -8,7 +8,6 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react'
-import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { resolveListColor } from '@/features/lists/listService'
 import type { ListColorName, ListIconName } from '@/features/lists/types'
 import { ListIdentity } from './ListIdentity'
@@ -49,7 +48,6 @@ export function ListHeader({
   onDeleteClick,
   onSignOut,
 }: ListHeaderProps) {
-  const isOnline = useOnlineStatus()
   const tone = resolveListColor(listColor, listId)
 
   return (
@@ -112,18 +110,6 @@ export function ListHeader({
           <ChevronDown size={18} />
         </Box>
       </IconButton>
-      <Box
-        as="span"
-        title={isOnline ? 'Živé spojenie' : 'Offline'}
-        aria-hidden="true"
-        w="8px"
-        h="8px"
-        borderRadius="50%"
-        bg={isOnline ? '#4ade80' : 'border'}
-        flexShrink="0"
-        m="0 4px"
-        animation={isOnline ? 'livePulse 2s ease-in-out infinite' : 'none'}
-      />
       <IconButton
         type="button"
         className="icon-btn"

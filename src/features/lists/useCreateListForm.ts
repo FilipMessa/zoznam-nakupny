@@ -64,8 +64,8 @@ export function useCreateListForm({
       // local cache updates immediately (the same Firestore quirk
       // useAddItemSubmit is structured around), so act on it without
       // waiting. If it eventually fails there's nothing meaningful left to
-      // surface: the form is closed and the offline banner already
-      // communicates the pending-sync state.
+      // surface: the form is closed, and the offline strip plus the
+      // list's pending-sync clock already say it hasn't been sent.
       finish()
       write.catch((error: unknown) => {
         console.error('Failed to create list', error)

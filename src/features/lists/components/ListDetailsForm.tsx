@@ -62,7 +62,7 @@ export function ListDetailsForm(props: ListDetailsFormProps) {
         <Dialog.Content
           w="full"
           maxW="382px"
-          maxH="calc(100dvh - 24px)"
+          maxH="full"
           margin="0"
           bg="bg.panel"
           borderRadius="18px"

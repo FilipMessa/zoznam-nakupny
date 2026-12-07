@@ -34,10 +34,10 @@ test.describe('offline sync', () => {
     await signInAsMember(page, fixture.customToken, fixture.listId)
 
     await expect(page.getByText(fixture.listName)).toBeVisible()
-    await expect(page.getByTitle('Živé spojenie')).toBeVisible()
+    await expect(page.getByText('Ste offline')).not.toBeVisible()
 
     await context.setOffline(true)
-    await expect(page.getByTitle('Offline')).toBeVisible()
+    await expect(page.getByText('Ste offline')).toBeVisible()
 
     const addInput = page.getByRole('textbox').first()
     await addInput.click()
@@ -67,7 +67,7 @@ test.describe('offline sync', () => {
     ).toBeVisible()
 
     await context.setOffline(false)
-    await expect(page.getByTitle('Živé spojenie')).toBeVisible()
+    await expect(page.getByText('Ste offline')).not.toBeVisible()
     await expect(page.getByTitle('Čaká na odoslanie')).not.toBeVisible()
 
     // Prove it actually reached the server, not just this tab's memory.

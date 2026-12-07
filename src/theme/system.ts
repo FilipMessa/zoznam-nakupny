@@ -20,7 +20,8 @@ const config = defineConfig({
       margin: 0,
     },
     // Centered phone-width frame mirroring the design prototype's 430px
-    // device shell; `position: relative` anchors non-portalled dialogs.
+    // device shell. Non-portalled dialogs anchor to AppFrame's screen box
+    // inside it, below the offline strip.
     '#root': {
       width: '100%',
       maxWidth: '430px',
@@ -143,10 +144,6 @@ const config = defineConfig({
       drawerIn: {
         from: { transform: 'translateY(44px)', opacity: 0 },
         to: { transform: 'translateY(0)', opacity: 1 },
-      },
-      livePulse: {
-        '0%, 100%': { opacity: 1, transform: 'scale(1)' },
-        '50%': { opacity: 0.35, transform: 'scale(0.7)' },
       },
       itemIn: {
         from: { transform: 'translateY(-7px)', opacity: 0 },

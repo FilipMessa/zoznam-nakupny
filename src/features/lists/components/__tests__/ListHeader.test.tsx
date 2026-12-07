@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen } from '@/test/render'
 import userEvent from '@testing-library/user-event'
-import { act } from '@testing-library/react'
 import { ListHeader } from '@/features/lists/components/ListHeader'
 
 describe('ListHeader', () => {
@@ -170,44 +169,6 @@ describe('ListHeader', () => {
     expect(
       screen.getByRole('button', { name: /ďalšie možnosti/i }),
     ).toHaveClass('icon-btn')
-  })
-
-  it('shows the connection dot as live when online', () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
-
-    render(
-      <ListHeader
-        listName="Groceries"
-        onOpenSwitcher={vi.fn()}
-        onOpenAllLists={vi.fn()}
-        onRenameClick={vi.fn()}
-        onDeleteClick={vi.fn()}
-        onSignOut={vi.fn()}
-      />,
-    )
-
-    expect(screen.getByTitle('Živé spojenie')).toBeInTheDocument()
-  })
-
-  it('shows the connection dot as offline when the browser goes offline', () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
-
-    render(
-      <ListHeader
-        listName="Groceries"
-        onOpenSwitcher={vi.fn()}
-        onOpenAllLists={vi.fn()}
-        onRenameClick={vi.fn()}
-        onDeleteClick={vi.fn()}
-        onSignOut={vi.fn()}
-      />,
-    )
-
-    act(() => {
-      window.dispatchEvent(new Event('offline'))
-    })
-
-    expect(screen.getByTitle('Offline')).toBeInTheDocument()
   })
 
   it('shows a pending-sync badge when the selected list has not synced yet', () => {

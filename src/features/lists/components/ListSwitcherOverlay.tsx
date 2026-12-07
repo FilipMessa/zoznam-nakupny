@@ -74,8 +74,8 @@ export function ListSwitcherOverlay({
       <Drawer.Positioner pos="absolute" inset="0" w="full" zIndex="50">
         <Drawer.Content
           w="full"
-          h="100dvh"
-          maxH="100dvh"
+          h="full"
+          maxH="full"
           display="flex"
           flexDirection="column"
           bg="bg"

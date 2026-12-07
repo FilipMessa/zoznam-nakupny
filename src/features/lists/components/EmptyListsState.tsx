@@ -10,7 +10,7 @@ export function EmptyListsState({ onCreateClick }: EmptyListsStateProps) {
     <Flex
       direction="column"
       flex="1 1 auto"
-      minH="100dvh"
+      minH="full"
       align="center"
       justify="center"
       textAlign="center"

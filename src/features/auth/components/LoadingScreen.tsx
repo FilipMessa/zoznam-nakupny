@@ -6,7 +6,7 @@ export function LoadingScreen() {
       role="status"
       aria-live="polite"
       flex="1 1 auto"
-      minH="100dvh"
+      minH="full"
       align="center"
       justify="center"
       bg="bg"

@@ -14,7 +14,7 @@ export function InviteCodeScreen({ markAsMember }: InviteCodeScreenProps) {
     <Flex
       direction="column"
       flex="1 1 auto"
-      minH="100dvh"
+      minH="full"
       padding="56px 28px 32px"
       bg="bg"
     >

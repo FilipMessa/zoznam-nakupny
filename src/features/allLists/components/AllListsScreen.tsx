@@ -30,7 +30,7 @@ export function AllListsScreen({ lists, onClose }: AllListsScreenProps) {
   const sensors = useShoppingListDndSensors()
 
   return (
-    <Flex direction="column" h="100dvh" minH="0" bg="bg">
+    <Flex direction="column" h="full" minH="0" bg="bg">
       <Flex
         as="header"
         flex="0 0 auto"

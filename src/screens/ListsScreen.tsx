@@ -1,4 +1,4 @@
-import { Flex } from '@chakra-ui/react'
+import { Box, Flex } from '@chakra-ui/react'
 import { LoadingScreen } from '@/features/auth/components/LoadingScreen'
 import { useListsScreen } from './useListsScreen'
 import { EmptyListsState } from '@/features/lists/components/EmptyListsState'
@@ -40,7 +40,7 @@ export function ListsScreen() {
 
   if (lists.length === 0) {
     return (
-      <div>
+      <Box h="full">
         <EmptyListsState onCreateClick={createForm.openCreateForm} />
         {createForm.showCreateForm && (
           <ListDetailsForm
@@ -50,7 +50,7 @@ export function ListsScreen() {
             error={createForm.createError}
           />
         )}
-      </div>
+      </Box>
     )
   }
 
@@ -59,9 +59,9 @@ export function ListsScreen() {
   }
 
   return (
-    <div>
+    <Box h="full">
       {selectedList && (
-        <Flex direction="column" h="100dvh" minH="0" bg="bg">
+        <Flex direction="column" h="full" minH="0" bg="bg">
           <ListHeader
             listName={selectedList.name}
             listId={selectedList.id}
@@ -117,6 +117,6 @@ export function ListsScreen() {
         onEdit={handleEditFromSwitcher}
         onOpenAllLists={handleAllListsFromSwitcher}
       />
-    </div>
+    </Box>
   )
 }
