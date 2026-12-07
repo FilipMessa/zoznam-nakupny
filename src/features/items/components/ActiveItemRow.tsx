@@ -4,7 +4,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { ShoppingItem } from '@/features/items/types'
 import { useSwipeActions } from '@/features/items/useSwipeActions'
-import { useItemEditForm } from '@/features/items/useItemEditForm'
+import type { EditItemHandler } from '@/features/items/useItemEditForm'
 import {
   ActiveItemSwipeActions,
   SWIPE_ACTIONS_WIDTH,
@@ -18,7 +18,7 @@ export interface ActiveItemRowProps {
   onDelete: (id: string) => void
   isEditing: boolean
   onStartEdit: (id: string) => void
-  onSubmitEdit: (id: string, text: string) => void
+  onSubmitEdit: EditItemHandler
   onCancelEdit: () => void
   isSwipeOpen: boolean
   // Id-addressed like onCheck, so the list can pass one stable handler to
@@ -71,13 +71,6 @@ function ActiveItemRowImpl({
     onTap: () => onCheck(item.id),
   })
 
-  const { inputRef, handleEditKeyDown, handleEditBlur, handleEditSubmit } =
-    useItemEditForm({
-      itemId: item.id,
-      onSubmitEdit,
-      onCancelEdit,
-    })
-
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -124,12 +117,9 @@ function ActiveItemRowImpl({
 
       {isEditing ? (
         <ActiveItemEditForm
-          itemId={item.id}
-          text={item.text}
-          inputRef={inputRef}
-          onSubmit={handleEditSubmit}
-          onKeyDown={handleEditKeyDown}
-          onBlur={handleEditBlur}
+          item={item}
+          onSubmitEdit={onSubmitEdit}
+          onCancelEdit={onCancelEdit}
         />
       ) : (
         <ActiveItemContent

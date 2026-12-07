@@ -77,7 +77,7 @@ describe('ListHeader', () => {
     )
 
     await user.click(screen.getByRole('button', { name: /ďalšie možnosti/i }))
-    await user.click(screen.getByRole('menuitem', { name: /premenovať/i }))
+    await user.click(screen.getByRole('menuitem', { name: 'Upraviť zoznam' }))
 
     expect(onRenameClick).toHaveBeenCalledTimes(1)
   })
@@ -140,7 +140,7 @@ describe('ListHeader', () => {
     await user.click(screen.getByRole('button', { name: /ďalšie možnosti/i }))
 
     expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(
-      ['Premenovať', 'Odhlásiť sa', 'Zmazať zoznam'],
+      ['Upraviť zoznam', 'Odhlásiť sa', 'Zmazať zoznam'],
     )
   })
 

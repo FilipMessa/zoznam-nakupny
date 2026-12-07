@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth/useAuth'
 import { useItems } from '@/features/items/useItems'
 import * as itemApi from '@/features/items/itemApi'
 import type { PurchaseMemoryEntry, ShoppingItem } from '@/features/items/types'
+import { ITEM_QUANTITY_ENABLED } from '@/constants/featureFlags'
 
 vi.mock('@/features/auth/useAuth', () => ({ useAuth: vi.fn() }))
 vi.mock('@/features/items/useItems', () => ({ useItems: vi.fn() }))
@@ -19,7 +20,7 @@ vi.mock('@/features/items/itemApi', () => ({
   checkItem: vi.fn(),
   uncheckItem: vi.fn(),
   deleteItem: vi.fn(),
-  editItemText: vi.fn(),
+  editItem: vi.fn(),
   clearDoneItems: vi.fn(),
   reorderItem: vi.fn(),
 }))
@@ -170,7 +171,12 @@ describe('ShoppingListScreen — purchase suggestions', () => {
     await typed
     await user.click(screen.getByRole('button', { name: 'Mlieko' }))
 
-    expect(mockedAddItem).toHaveBeenCalledWith('list-1', 'Mlieko', author, [])
+    expect(mockedAddItem).toHaveBeenCalledWith(
+      'list-1',
+      { text: 'Mlieko' },
+      author,
+      [],
+    )
     expect(itemApi.readdPurchasedItem).not.toHaveBeenCalled()
     expect(input).toHaveFocus()
     expect(input).toHaveValue('')
@@ -202,6 +208,7 @@ describe('ShoppingListScreen — purchase suggestions', () => {
       'b',
       author,
       [expect.objectContaining({ id: 'a' })],
+      ITEM_QUANTITY_ENABLED ? '' : undefined,
     )
     expect(mockedAddItem).not.toHaveBeenCalled()
   })
@@ -248,7 +255,12 @@ describe('ShoppingListScreen — purchase suggestions', () => {
     const { typed } = typeInto('ml{Enter}')
     await typed
 
-    expect(mockedAddItem).toHaveBeenCalledWith('list-1', 'ml', author, [])
+    expect(mockedAddItem).toHaveBeenCalledWith(
+      'list-1',
+      { text: 'ml' },
+      author,
+      [],
+    )
   })
 
   it('checks an item off under its text so the purchase is remembered', async () => {

@@ -26,7 +26,7 @@ vi.mock('@/features/items/itemApi', () => ({
   checkItem: vi.fn(),
   uncheckItem: vi.fn(),
   deleteItem: vi.fn(),
-  editItemText: vi.fn(),
+  editItem: vi.fn(),
   clearDoneItems: vi.fn(),
   reorderItem: vi.fn(),
 }))
@@ -99,8 +99,10 @@ describe('AllListsSection', () => {
     expect(screen.getByText('Potraviny · 2')).toBeInTheDocument()
   })
 
-  it('renders a list-color dot in the header', () => {
-    render(<AllListsSection {...defaultProps()} />)
+  it('renders a list-color dot if the member chose no icon', () => {
+    render(
+      <AllListsSection {...defaultProps({ list: makeList({ icon: null }) })} />,
+    )
 
     expect(screen.getByTestId('list-color-dot')).toBeInTheDocument()
   })

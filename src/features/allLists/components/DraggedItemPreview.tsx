@@ -1,5 +1,6 @@
-import { Box, Text } from '@chakra-ui/react'
+import { Box } from '@chakra-ui/react'
 import { GripVertical } from 'lucide-react'
+import { ItemDetailsLabel } from '@/features/items/components/ItemDetailsLabel'
 import type { ShoppingItem } from '@/features/items/types'
 
 export interface DraggedItemPreviewProps {
@@ -37,18 +38,7 @@ export function DraggedItemPreview({ item }: DraggedItemPreviewProps) {
       >
         <GripVertical size={20} />
       </Box>
-      <Text
-        flex="1 1 auto"
-        minW="0"
-        fontWeight="600"
-        fontSize="16px"
-        color="fg"
-        overflow="hidden"
-        textOverflow="ellipsis"
-        whiteSpace="nowrap"
-      >
-        {item.text}
-      </Text>
+      <ItemDetailsLabel item={item} />
     </Box>
   )
 }

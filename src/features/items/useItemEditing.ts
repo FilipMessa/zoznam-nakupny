@@ -1,10 +1,14 @@
 import { useCallback, useState } from 'react'
-import { editItemText } from './itemApi'
+import { editItem } from './itemApi'
+import type { ItemDetails } from './types'
 
 export interface UseItemEditingResult {
   editingItemId: string | null
   handleStartEdit: (itemId: string) => void
-  handleSubmitEdit: (itemId: string, text: string) => Promise<void>
+  handleSubmitEdit: (
+    itemId: string,
+    details: Partial<ItemDetails>,
+  ) => Promise<void>
   handleCancelEdit: () => void
 }
 
@@ -16,9 +20,9 @@ export function useItemEditing(listId: string): UseItemEditingResult {
   }, [])
 
   const handleSubmitEdit = useCallback(
-    async (itemId: string, text: string) => {
+    async (itemId: string, details: Partial<ItemDetails>) => {
       setEditingItemId(null)
-      await editItemText(listId, itemId, text)
+      await editItem(listId, itemId, details)
     },
     [listId],
   )

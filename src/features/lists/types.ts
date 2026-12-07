@@ -1,8 +1,40 @@
 import type { Timestamp } from 'firebase/firestore'
 
-export interface ShoppingList {
-  id: string
+export type ListColorName =
+  'neutral' | 'sage' | 'blue' | 'plum' | 'teal' | 'amber' | 'rose'
+export type ListIconName =
+  | 'basket'
+  | 'spray'
+  | 'home'
+  | 'cooking'
+  | 'paw'
+  | 'list'
+  | 'apple'
+  | 'coffee'
+  | 'baby'
+  | 'wrench'
+  | 'gift'
+  | 'backpack'
+  | 'carrot'
+  | 'milk'
+  | 'croissant'
+  | 'soap'
+  | 'bath'
+  | 'pill'
+  | 'medical-cross'
+  | 'first-aid-kit'
+  | 'christmas-tree'
+  | 'snowflake'
+  | 'candy-cane'
+
+export interface ListDetails {
   name: string
+  color?: ListColorName | null
+  icon?: ListIconName | null
+}
+
+export interface ShoppingList extends ListDetails {
+  id: string
   createdAt: Timestamp
   createdBy: string
   /** Client-only: true while this list's latest write hasn't reached the
@@ -10,8 +42,5 @@ export interface ShoppingList {
   pendingSync?: boolean
 }
 
-/** Why creating a list failed (shown by CreateListForm). */
-export type CreateListError = 'invalid-name' | 'unknown'
-
-/** Why renaming a list failed (shown by RenameListForm). */
-export type RenameListError = 'unknown'
+/** Why saving list details failed (shown by ListDetailsForm). */
+export type ListDetailsFormError = 'invalid-name' | 'unknown'

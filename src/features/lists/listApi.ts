@@ -20,10 +20,9 @@ import {
   LISTS_COLLECTION_PATH,
 } from '@/lib/firestorePaths'
 import { validateListName } from './listService'
-import type { ShoppingList } from './types'
+import type { ListDetails, ShoppingList } from './types'
 
-// Realtime subscription to the Family's Lists, oldest first. Same contract
-// as itemApi.subscribeItems (see createSnapshotMapper): `onNext` fires on
+// Realtime subscription to the Family's Lists, oldest first. `onNext` fires on
 // every snapshot with the full array, each List stamped with a client-only
 // `pendingSync` flag, and unchanged Lists keep a stable object reference (so
 // React.memo on AllListsSection isn't defeated whenever some *other* list
@@ -56,7 +55,7 @@ export function generateListId(firestore: Firestore = db): string {
 }
 
 export async function createList(
-  name: string,
+  { name, color, icon }: ListDetails,
   createdBy: string,
   listId: string,
   firestore: Firestore = db,
@@ -69,23 +68,34 @@ export async function createList(
   const listRef = doc(firestore, LISTS_COLLECTION_PATH, listId)
   await setDoc(listRef, {
     name: result.name,
+    ...(color !== undefined && { color }),
+    ...(icon !== undefined && { icon }),
     createdBy,
     createdAt: serverTimestamp(),
   })
 }
 
-export async function renameList(
+export async function updateList(
   listId: string,
-  name: string,
+  { name, color, icon }: Partial<ListDetails>,
   firestore: Firestore = db,
 ): Promise<void> {
-  const result = validateListName(name)
-  if (!result.ok) {
+  const result = name === undefined ? undefined : validateListName(name)
+  if (result && !result.ok) {
     throw new Error('invalid-list-name')
   }
 
+  const changes = {
+    ...(result && { name: result.name }),
+    ...(color !== undefined && { color }),
+    ...(icon !== undefined && { icon }),
+  }
+  if (Object.keys(changes).length === 0) {
+    return
+  }
+
   const listRef = doc(firestore, LISTS_COLLECTION_PATH, listId)
-  await updateDoc(listRef, { name: result.name })
+  await updateDoc(listRef, changes)
 }
 
 export async function deleteList(

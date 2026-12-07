@@ -9,9 +9,15 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
+import { resolveListColor } from '@/features/lists/listService'
+import type { ListColorName, ListIconName } from '@/features/lists/types'
+import { ListIdentity } from './ListIdentity'
 
 export interface ListHeaderProps {
   listName: string
+  listId?: string
+  listColor?: ListColorName | null
+  listIcon?: ListIconName | null
   pendingSync?: boolean
   onOpenSwitcher: () => void
   onOpenAllLists: () => void
@@ -33,6 +39,9 @@ const menuItemProps = {
 
 export function ListHeader({
   listName,
+  listId,
+  listColor,
+  listIcon,
   pendingSync,
   onOpenSwitcher,
   onOpenAllLists,
@@ -41,6 +50,7 @@ export function ListHeader({
   onSignOut,
 }: ListHeaderProps) {
   const isOnline = useOnlineStatus()
+  const tone = resolveListColor(listColor, listId)
 
   return (
     <Flex
@@ -51,7 +61,7 @@ export function ListHeader({
       padding="14px 8px 12px 16px"
       borderBottom="1px solid"
       borderColor="border"
-      bg="bg"
+      bg={(listId || listColor) && listColor !== 'neutral' ? tone.subtle : 'bg'}
     >
       <IconButton
         type="button"
@@ -69,6 +79,9 @@ export function ListHeader({
         minH="touchTarget"
         _hover={{ bg: 'transparent', color: 'fg' }}
       >
+        {(listId || listColor || listIcon) && (
+          <ListIdentity tone={tone.solid} icon={listIcon} size={23} />
+        )}
         <Box
           as="span"
           fontWeight="900"
@@ -157,7 +170,7 @@ export function ListHeader({
                 onSelect={onRenameClick}
               >
                 <Pencil size={18} />
-                Premenovať
+                Upraviť zoznam
               </Menu.Item>
               <Menu.Item
                 value="sign-out"

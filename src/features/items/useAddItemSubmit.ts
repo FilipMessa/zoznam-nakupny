@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ITEM_QUANTITY_ENABLED } from '@/constants/featureFlags'
 import { useAuth } from '@/features/auth/useAuth'
 import { addItem, readdPurchasedItem } from './itemApi'
 import { purchasedItemFor } from './itemService'
@@ -18,7 +19,10 @@ export interface UseAddItemSubmitParams {
 
 export interface UseAddItemSubmitResult {
   addError: AddItemError | null
-  handleAdd: (item: string | PurchaseMemoryEntry) => Promise<void>
+  handleAdd: (
+    item: string | PurchaseMemoryEntry,
+    quantity?: string,
+  ) => Promise<void>
 }
 
 export function useAddItemSubmit({
@@ -31,7 +35,10 @@ export function useAddItemSubmit({
   const { user } = useAuth()
   const [addError, setAddError] = useState<AddItemError | null>(null)
 
-  const handleAdd = async (item: string | PurchaseMemoryEntry) => {
+  const handleAdd = async (
+    item: string | PurchaseMemoryEntry,
+    quantity?: string,
+  ) => {
     if (!listId) {
       return
     }
@@ -40,15 +47,21 @@ export function useAddItemSubmit({
     const author = { uid, displayName: user?.displayName }
     try {
       if (typeof item === 'string') {
-        await addItem(listId, item, author, activeItems)
+        await addItem(listId, { text: item, quantity }, author, activeItems)
         return
       }
       const purchased = purchasedItemFor(doneItems, item.text)
       if (purchased) {
-        await readdPurchasedItem(listId, purchased.id, author, activeItems)
+        await readdPurchasedItem(
+          listId,
+          purchased.id,
+          author,
+          activeItems,
+          ITEM_QUANTITY_ENABLED ? (quantity ?? '') : undefined,
+        )
         return
       }
-      await addItem(listId, item.text, author, activeItems)
+      await addItem(listId, { text: item.text, quantity }, author, activeItems)
     } catch {
       setAddError('unknown')
     }

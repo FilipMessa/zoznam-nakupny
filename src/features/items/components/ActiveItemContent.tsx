@@ -1,7 +1,9 @@
 import type { ComponentProps, Ref } from 'react'
 import { ItemAuthorAvatar } from './ItemAuthorAvatar'
-import { Box, Checkbox, IconButton, Text } from '@chakra-ui/react'
+import { ItemDetailsLabel } from './ItemDetailsLabel'
+import { Box, Checkbox, IconButton } from '@chakra-ui/react'
 import { Clock, GripVertical, Pencil, Trash2 } from 'lucide-react'
+import { ITEM_QUANTITY_ENABLED } from '@/constants/featureFlags'
 import type { ShoppingItem } from '@/features/items/types'
 
 export interface ActiveItemContentProps {
@@ -72,7 +74,10 @@ export function ActiveItemContent({
         alignItems="center"
         cursor="pointer"
       >
-        <Checkbox.HiddenInput aria-label={item.text} />
+        <Checkbox.HiddenInput
+          aria-label={item.text}
+          aria-description={ITEM_QUANTITY_ENABLED ? item.quantity : undefined}
+        />
         <Checkbox.Control
           w="26px"
           h="26px"
@@ -84,19 +89,7 @@ export function ActiveItemContent({
           _checked={{ bg: 'green.solid', borderColor: 'green.solid' }}
         />
       </Checkbox.Root>
-      <Text
-        flex="1 1 auto"
-        minW="0"
-        m="0 0 0 12px"
-        fontWeight="600"
-        fontSize="16px"
-        color="fg"
-        overflow="hidden"
-        textOverflow="ellipsis"
-        whiteSpace="nowrap"
-      >
-        {item.text}
-      </Text>
+      <ItemDetailsLabel item={item} marginStart="12px" />
       <ItemAuthorAvatar name={item.createdByName} />
       {/* Always rendered (never conditionally mounted) so this icon's
           space is permanently reserved -- toggling it in and out of the

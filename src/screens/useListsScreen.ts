@@ -4,8 +4,9 @@ import { useSignedInUid } from '@/features/auth/useSignedInUid'
 import { useLists } from '@/features/lists/useLists'
 import { useSelectedListId } from '@/features/lists/useSelectedListId'
 import { useCreateListForm } from '@/features/lists/useCreateListForm'
-import { useRenameListForm } from '@/features/lists/useRenameListForm'
+import { useEditListForm } from '@/features/lists/useEditListForm'
 import { useDeleteListFlow } from '@/features/lists/useDeleteListFlow'
+import { useItemsByList } from '@/features/items/useItemsByList'
 
 export function useListsScreen() {
   const uid = useSignedInUid()
@@ -15,25 +16,36 @@ export function useListsScreen() {
   const selectedList = lists.find((list) => list.id === selectedListId) ?? null
 
   const createForm = useCreateListForm({ uid, onCreated: selectList })
-  const renameForm = useRenameListForm(selectedList)
+  const editForm = useEditListForm(lists)
   const deleteFlow = useDeleteListFlow(selectedList)
 
-  // The switcher overlay's open state lives here (not in a single-intent
-  // hook) because its create action coordinates with the create form:
-  // picking "Vytvoriť nový zoznam" closes the switcher and opens the form.
-  const [switcherOpen, setSwitcherOpen] = useState(false)
+  // Keep the request to show the switcher while an edit from a card is open.
+  const [switcherRequested, setSwitcherRequested] = useState(false)
+  const [focusEditListId, setFocusEditListId] = useState<string>()
 
   const openSwitcher = () => {
-    setSwitcherOpen(true)
+    setFocusEditListId(undefined)
+    setSwitcherRequested(true)
   }
 
   const closeSwitcher = () => {
-    setSwitcherOpen(false)
+    setSwitcherRequested(false)
   }
 
   const handleCreateFromSwitcher = () => {
-    setSwitcherOpen(false)
+    closeSwitcher()
     createForm.openCreateForm()
+  }
+
+  const handleEditFromSwitcher = (listId: string) => {
+    setFocusEditListId(listId)
+    editForm.openEditForm(listId)
+  }
+
+  const handleEditSelectedList = () => {
+    if (selectedList) {
+      editForm.openEditForm(selectedList.id)
+    }
   }
 
   const onSignOut = () => {
@@ -67,6 +79,23 @@ export function useListsScreen() {
     setWasListsEmpty(listsAreEmptyNow)
     if (listsAreEmptyNow) {
       setAllListsOpen(false)
+      setSwitcherRequested(false)
+    }
+  }
+
+  const switcherOpen =
+    switcherRequested &&
+    !listsLoading &&
+    !listsAreEmptyNow &&
+    !allListsOpen &&
+    !editForm.editingList
+  const switcherItems = useItemsByList(
+    switcherOpen ? lists.map(({ id }) => id) : [],
+  )
+  const switcherItemCounts = new Map<string, number>()
+  for (const [id, snapshot] of switcherItems) {
+    if (snapshot.hasCompleteSnapshot) {
+      switcherItemCounts.set(id, snapshot.active.length)
     }
   }
 
@@ -77,12 +106,16 @@ export function useListsScreen() {
     selectList,
     selectedList,
     createForm,
-    renameForm,
+    editForm,
+    handleEditSelectedList,
     deleteFlow,
     switcherOpen,
+    focusEditListId,
+    switcherItemCounts,
     openSwitcher,
     closeSwitcher,
     handleCreateFromSwitcher,
+    handleEditFromSwitcher,
     allListsOpen,
     openAllLists,
     closeAllLists,

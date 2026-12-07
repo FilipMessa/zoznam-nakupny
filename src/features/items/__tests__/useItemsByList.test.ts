@@ -25,11 +25,14 @@ function makeItem(overrides: Partial<ShoppingItem> = {}): ShoppingItem {
   }
 }
 
-const listeners = new Map<string, (items: ShoppingItem[]) => void>()
+const listeners = new Map<
+  string,
+  (items: ShoppingItem[], fromCache: boolean) => void
+>()
 const unsubscribes = new Map<string, ReturnType<typeof vi.fn>>()
 
-function emit(listId: string, items: ShoppingItem[]) {
-  act(() => listeners.get(listId)!(items))
+function emit(listId: string, items: ShoppingItem[], fromCache = false) {
+  act(() => listeners.get(listId)!(items, fromCache))
 }
 
 function renderItemsByList(listIds: string[]) {
@@ -58,7 +61,25 @@ describe('useItemsByList', () => {
     const { result } = renderItemsByList(['b', 'a'])
 
     expect([...result.current.keys()]).toEqual(['b', 'a'])
-    expect(result.current.get('a')).toEqual({ active: [], done: [] })
+    expect(result.current.get('a')).toEqual({
+      active: [],
+      done: [],
+      hasCompleteSnapshot: false,
+    })
+  })
+
+  it('only treats server-confirmed snapshots as complete and clears them after unsubscribing', () => {
+    const { result, rerender } = renderItemsByList(['a'])
+
+    emit('a', [], true)
+    expect(result.current.get('a')?.hasCompleteSnapshot).toBe(false)
+
+    emit('a', [])
+    expect(result.current.get('a')?.hasCompleteSnapshot).toBe(true)
+
+    rerender({ listIds: [] })
+    rerender({ listIds: ['a'] })
+    expect(result.current.get('a')?.hasCompleteSnapshot).toBe(false)
   })
 
   it("splits each list's snapshot into sorted active and done items", () => {
@@ -72,6 +93,7 @@ describe('useItemsByList', () => {
     expect(result.current.get('a')).toEqual({
       active: [earlier, later],
       done: [done],
+      hasCompleteSnapshot: true,
     })
   })
 

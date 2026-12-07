@@ -41,7 +41,7 @@ import {
   checkItem,
   uncheckItem,
   deleteItem,
-  editItemText,
+  editItem,
   clearDoneItems,
   moveItemToList,
   readdPurchasedItem,
@@ -246,11 +246,8 @@ function toActiveItem(id: string, data: Record<string, unknown>): ShoppingItem {
   }
 }
 
-// Builds a ShoppingItem for passing directly into moveItemToList -- the
-// function reads it off the caller's own already-subscribed client state
-// (mirroring what useItems' onSnapshot would hand it), not off the
-// transaction's existence-check reads, so its field values only need to be
-// self-consistent, not byte-identical to whatever's seeded in Firestore.
+// Builds a ShoppingItem from the caller's already-subscribed client state.
+// It can differ from the current Firestore document during a move.
 function makeShoppingItem(
   id: string,
   overrides: Partial<ShoppingItem> = {},
@@ -276,12 +273,13 @@ describe('itemApi (emulator)', () => {
       const uid = await signInAsMember()
       await seedListAsAdmin('list-1', { name: 'Groceries' })
 
-      await addItem('list-1', 'mlieko', { uid }, [], db)
+      await addItem('list-1', { text: 'mlieko' }, { uid }, [], db)
 
       const itemSnapshots = await getItemDocsAsAdmin('list-1')
       expect(itemSnapshots.size).toBe(1)
       const itemDoc = itemSnapshots.docs[0]
       expect(itemDoc.data().text).toBe('mlieko')
+      expect(itemDoc.data()).not.toHaveProperty('quantity')
       expect(itemDoc.data().status).toBe('active')
       expect(itemDoc.data().activeOrder).toBe(1)
       expect(itemDoc.data().createdBy).toBe(uid)
@@ -305,11 +303,18 @@ describe('itemApi (emulator)', () => {
         toActiveItem('item-1', { text: 'chlieb', activeOrder: 1 }),
       ]
 
-      await addItem('list-1', 'vajcia', { uid }, existingActive, db)
+      await addItem(
+        'list-1',
+        { text: 'vajcia', quantity: '  6 ks  ' },
+        { uid },
+        existingActive,
+        db,
+      )
 
       const itemSnapshots = await getItemDocsAsAdmin('list-1')
       const added = itemSnapshots.docs.find((d) => d.data().text === 'vajcia')
       expect(added?.data().activeOrder).toBe(2)
+      expect(added?.data().quantity).toBe('6 ks')
     })
   })
 
@@ -369,7 +374,7 @@ describe('itemApi (emulator)', () => {
     })
   })
 
-  describe('editItemText', () => {
+  describe('editItem', () => {
     it('trims and saves the new text, stamping updatedAt', async () => {
       const uid = await signInAsMember()
       await seedListAsAdmin('list-1', { name: 'Groceries' })
@@ -382,10 +387,21 @@ describe('itemApi (emulator)', () => {
         createdBy: uid,
       })
 
-      await editItemText('list-1', 'item-1', '  mlieko 2l  ', db)
+      await editItem(
+        'list-1',
+        'item-1',
+        { text: '  plnotučné mlieko  ', quantity: '  2 l  ' },
+        db,
+      )
 
       const itemDoc = await getItemDocAsAdmin('list-1', 'item-1')
-      expect(itemDoc.data()?.text).toBe('mlieko 2l')
+      expect(itemDoc.data()?.text).toBe('plnotučné mlieko')
+      expect(itemDoc.data()?.quantity).toBe('2 l')
+
+      await editItem('list-1', 'item-1', { quantity: '  ' }, db)
+      const edited = await getItemDocAsAdmin('list-1', 'item-1')
+      expect(edited.data()?.text).toBe('plnotučné mlieko')
+      expect(edited.data()).not.toHaveProperty('quantity')
       expect(itemDoc.data()?.updatedAt).toBeTruthy()
     })
 
@@ -401,9 +417,9 @@ describe('itemApi (emulator)', () => {
         createdBy: uid,
       })
 
-      await expect(editItemText('list-1', 'item-1', '   ', db)).rejects.toThrow(
-        'invalid-item-text',
-      )
+      await expect(
+        editItem('list-1', 'item-1', { text: '   ' }, db),
+      ).rejects.toThrow('invalid-item-text')
 
       const itemDoc = await getItemDocAsAdmin('list-1', 'item-1')
       expect(itemDoc.data()?.text).toBe('mlieko')
@@ -502,6 +518,7 @@ describe('itemApi (emulator)', () => {
       const createdAt = Timestamp.now()
       await seedItemAsAdmin('list-1', 'item-1', {
         text: 'mlieko',
+        quantity: '0,5 l',
         status: 'active',
         activeOrder: 1,
         completedAt: null,
@@ -524,6 +541,7 @@ describe('itemApi (emulator)', () => {
       const destDoc = await getItemDocAsAdmin('list-2', 'item-1')
       expect(destDoc.exists()).toBe(true)
       expect(destDoc.data()?.text).toBe('mlieko')
+      expect(destDoc.data()?.quantity).toBe('0,5 l')
       expect(destDoc.data()?.createdBy).toBe(uid)
       expect(destDoc.data()?.activeOrder).toBe(1)
       expect(destDoc.data()?.updatedAt).toBeTruthy()
@@ -757,6 +775,7 @@ describe('itemApi (emulator)', () => {
         'item-2',
         { uid, displayName: 'Jana' },
         [toActiveItem('item-1', { text: 'chlieb', activeOrder: 4 })],
+        '2 l',
         db,
       )
 
@@ -768,24 +787,33 @@ describe('itemApi (emulator)', () => {
         completedBy: null,
         createdBy: uid,
         createdByName: 'Jana',
+        quantity: '2 l',
       })
     })
 
-    it('readdPurchasedItem drops the previous author name when the member has none', async () => {
-      const uid = await signInAsMember()
-      await seedListAsAdmin('list-1', { name: 'Groceries' })
-      await seedItemAsAdmin('list-1', 'item-1', {
-        ...doneItemData('mlieko', 'someone-else'),
-        createdBy: 'someone-else',
-        createdByName: 'Peter',
-      })
+    it.each([
+      { input: undefined, expected: '2 l', action: 'preserves' },
+      { input: ' ', expected: undefined, action: 'clears' },
+    ])(
+      'readdPurchasedItem $action the previous quantity',
+      async ({ input, expected }) => {
+        const uid = await signInAsMember()
+        await seedListAsAdmin('list-1', { name: 'Groceries' })
+        await seedItemAsAdmin('list-1', 'item-1', {
+          ...doneItemData('mlieko', 'someone-else'),
+          createdBy: 'someone-else',
+          createdByName: 'Peter',
+          quantity: '2 l',
+        })
 
-      await readdPurchasedItem('list-1', 'item-1', { uid }, [], db)
+        await readdPurchasedItem('list-1', 'item-1', { uid }, [], input, db)
 
-      const itemDoc = await getItemDocAsAdmin('list-1', 'item-1')
-      expect(itemDoc.data()?.createdBy).toBe(uid)
-      expect(itemDoc.data()).not.toHaveProperty('createdByName')
-    })
+        const itemDoc = await getItemDocAsAdmin('list-1', 'item-1')
+        expect(itemDoc.data()?.createdBy).toBe(uid)
+        expect(itemDoc.data()).not.toHaveProperty('createdByName')
+        expect(itemDoc.data()?.quantity).toBe(expected)
+      },
+    )
 
     it('clearDoneItems clears more done items than fit in one batch', async () => {
       const uid = await signInAsMember()
@@ -824,7 +852,7 @@ describe('itemApi (emulator)', () => {
       const uid = await signInAsMember()
       await seedListAsAdmin('list-1', { name: 'Groceries' })
 
-      await addItem('list-1', 'mlieko', { uid }, [], db)
+      await addItem('list-1', { text: 'mlieko' }, { uid }, [], db)
 
       const itemSnapshots = await getItemDocsAsAdmin('list-1')
       expect(itemSnapshots.docs.map((d) => d.data().text)).toContain('mlieko')

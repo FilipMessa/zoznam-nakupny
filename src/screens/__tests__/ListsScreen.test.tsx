@@ -17,7 +17,7 @@ vi.mock('@/features/lists/useSelectedListId', () => ({
 vi.mock('@/features/lists/listApi', () => ({
   createList: vi.fn(),
   generateListId: vi.fn(),
-  renameList: vi.fn(),
+  updateList: vi.fn(),
   deleteList: vi.fn(),
 }))
 // useListsScreen signs out through authApi; keep authApi (and its Firebase
@@ -25,6 +25,9 @@ vi.mock('@/features/lists/listApi', () => ({
 vi.mock('@/features/auth/authApi', () => ({ signOutUser: vi.fn() }))
 // The selected list's items screen has its own suite; stub it so this one
 // never touches useItems/Firestore.
+vi.mock('@/features/items/useItemsByList', () => ({
+  useItemsByList: () => new Map(),
+}))
 vi.mock('@/features/items/components/ShoppingListScreen', () => ({
   ShoppingListScreen: () => <div data-testid="shopping-list-screen" />,
 }))
@@ -45,7 +48,7 @@ const mockedUseLists = vi.mocked(useLists)
 const mockedUseSelectedListId = vi.mocked(useSelectedListId)
 const mockedCreateList = vi.mocked(listApi.createList)
 const mockedGenerateListId = vi.mocked(listApi.generateListId)
-const mockedRenameList = vi.mocked(listApi.renameList)
+const mockedUpdateList = vi.mocked(listApi.updateList)
 const mockedDeleteList = vi.mocked(listApi.deleteList)
 
 function fakeTimestamp(millis: number): Timestamp {
@@ -122,7 +125,11 @@ describe('ListsScreen — create list', () => {
     await user.type(screen.getByLabelText('Názov zoznamu'), 'Víkend')
     await user.click(screen.getByRole('button', { name: 'Vytvoriť' }))
 
-    expect(mockedCreateList).toHaveBeenCalledWith('Víkend', 'uid-1', 'list-new')
+    expect(mockedCreateList).toHaveBeenCalledWith(
+      { name: 'Víkend' },
+      'uid-1',
+      'list-new',
+    )
     expect(selectList).toHaveBeenCalledWith('list-new')
     await waitFor(() =>
       expect(screen.queryByText('Nový zoznam')).not.toBeInTheDocument(),
@@ -158,39 +165,46 @@ describe('ListsScreen — create list', () => {
 
 describe('ListsScreen — rename list', () => {
   it('renames the selected list and closes the form', async () => {
-    mockedRenameList.mockResolvedValue(undefined)
+    mockedUpdateList.mockResolvedValue(undefined)
     render(<ListsScreen />)
 
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Ďalšie možnosti' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Premenovať' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Upraviť zoznam' }))
 
-    const input = screen.getByLabelText('List name')
+    const input = screen.getByLabelText('Názov zoznamu')
     expect(input).toHaveValue('Týždenný nákup')
 
     await user.clear(input)
     await user.type(input, 'Mesačný nákup')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('button', { name: 'Uložiť' }))
 
-    expect(mockedRenameList).toHaveBeenCalledWith('list-1', 'Mesačný nákup')
+    expect(mockedUpdateList).toHaveBeenCalledWith('list-1', {
+      name: 'Mesačný nákup',
+    })
     await waitFor(() =>
-      expect(screen.queryByText('Premenovať zoznam')).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole('dialog', { name: 'Upraviť zoznam' }),
+      ).not.toBeInTheDocument(),
     )
   })
 
   it('shows an error and keeps the form open when renaming fails', async () => {
-    mockedRenameList.mockRejectedValue(new Error('boom'))
+    mockedUpdateList.mockRejectedValue(new Error('boom'))
     render(<ListsScreen />)
 
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Ďalšie možnosti' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Premenovať' }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Upraviť zoznam' }))
+    await user.click(screen.getByRole('button', { name: 'Modrá' }))
+    await user.click(screen.getByRole('button', { name: 'Uložiť' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Something went wrong',
+      'Niečo sa pokazilo',
     )
-    expect(screen.getByText('Premenovať zoznam')).toBeInTheDocument()
+    expect(
+      screen.getByRole('dialog', { name: 'Upraviť zoznam' }),
+    ).toBeInTheDocument()
   })
 })
 

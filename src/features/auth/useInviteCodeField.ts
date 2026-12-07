@@ -13,7 +13,7 @@ export interface UseInviteCodeFieldResult {
 }
 
 // Invite-code field with a trim-gated submit, mirroring the lists feature's
-// useListNameField.
+// useListDetailsDraft.
 export function useInviteCodeField({
   pending,
   onSubmit,

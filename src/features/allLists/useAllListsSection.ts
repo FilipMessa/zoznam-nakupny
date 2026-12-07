@@ -3,7 +3,6 @@ import { useSignedInUid } from '@/features/auth/useSignedInUid'
 import { useItemActions } from '@/features/items/useItemActions'
 import { useItemEditing } from '@/features/items/useItemEditing'
 import { useSwipeRowRegistry } from '@/features/items/useSwipeRowRegistry'
-import { listColorFor } from './allListsService'
 import type { ShoppingItem } from '@/features/items/types'
 
 // Per-list wiring of one AllListsSection: row actions bound to this list,
@@ -15,7 +14,6 @@ export function useAllListsSection(
   activeItems: ShoppingItem[],
 ) {
   const uid = useSignedInUid()
-  const listColor = listColorFor(listId)
 
   const { openSwipeItemId, handleSwipeOpenChange, handleListScroll } =
     useSwipeRowRegistry()
@@ -39,7 +37,6 @@ export function useAllListsSection(
   )
 
   return {
-    listColor,
     sortableData,
     sortableIds,
     openSwipeItemId,

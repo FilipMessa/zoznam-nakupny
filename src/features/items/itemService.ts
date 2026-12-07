@@ -52,7 +52,8 @@ const MAX_SUGGESTIONS = 3
 // Slovak-locale lowercase, diacritics stripped -- so "salat" and "Šalát"
 // are one entry. Quantities and variants are kept: "Mlieko 2x" is not
 // "mlieko". Pure strings and no `@/` imports, like the rest of this module,
-// so scripts/migrate-purchase-memory.ts can use it under tsx.
+// so scripts/migrate-purchase-memory.ts can use it under tsx. The separate
+// quantity field never goes into this key.
 export function purchaseKey(text: string): string {
   return text
     .trim()

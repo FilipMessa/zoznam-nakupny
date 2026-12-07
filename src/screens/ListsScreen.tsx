@@ -2,8 +2,7 @@ import { Flex } from '@chakra-ui/react'
 import { LoadingScreen } from '@/features/auth/components/LoadingScreen'
 import { useListsScreen } from './useListsScreen'
 import { EmptyListsState } from '@/features/lists/components/EmptyListsState'
-import { CreateListForm } from '@/features/lists/components/CreateListForm'
-import { RenameListForm } from '@/features/lists/components/RenameListForm'
+import { ListDetailsForm } from '@/features/lists/components/ListDetailsForm'
 import { DeleteListConfirmDialog } from '@/features/lists/components/DeleteListConfirmDialog'
 import { ListSwitcherOverlay } from '@/features/lists/components/ListSwitcherOverlay'
 import { ListHeader } from '@/features/lists/components/ListHeader'
@@ -18,12 +17,16 @@ export function ListsScreen() {
     selectList,
     selectedList,
     createForm,
-    renameForm,
+    editForm,
+    handleEditSelectedList,
     deleteFlow,
     switcherOpen,
+    focusEditListId,
+    switcherItemCounts,
     openSwitcher,
     closeSwitcher,
     handleCreateFromSwitcher,
+    handleEditFromSwitcher,
     allListsOpen,
     openAllLists,
     closeAllLists,
@@ -39,7 +42,7 @@ export function ListsScreen() {
       <div>
         <EmptyListsState onCreateClick={createForm.openCreateForm} />
         {createForm.showCreateForm && (
-          <CreateListForm
+          <ListDetailsForm
             onSubmit={createForm.handleCreate}
             onCancel={createForm.handleCancelCreate}
             pending={createForm.createPending}
@@ -60,10 +63,13 @@ export function ListsScreen() {
         <Flex direction="column" h="100dvh" minH="0" bg="bg">
           <ListHeader
             listName={selectedList.name}
+            listId={selectedList.id}
+            listColor={selectedList.color}
+            listIcon={selectedList.icon}
             pendingSync={selectedList.pendingSync}
             onOpenSwitcher={openSwitcher}
             onOpenAllLists={openAllLists}
-            onRenameClick={renameForm.openRenameForm}
+            onRenameClick={handleEditSelectedList}
             onDeleteClick={deleteFlow.openDeleteConfirm}
             onSignOut={onSignOut}
           />
@@ -71,17 +77,19 @@ export function ListsScreen() {
         </Flex>
       )}
 
-      {renameForm.showRenameForm && selectedList && (
-        <RenameListForm
-          initialName={selectedList.name}
-          onSubmit={renameForm.handleRename}
-          pending={renameForm.renamePending}
-          error={renameForm.renameError}
+      {editForm.editingList && (
+        <ListDetailsForm
+          key={editForm.editingList.id}
+          initialDetails={editForm.editingList}
+          onSubmit={editForm.handleEdit}
+          onCancel={editForm.closeEditForm}
+          pending={editForm.editPending}
+          error={editForm.editError}
         />
       )}
 
       {createForm.showCreateForm && (
-        <CreateListForm
+        <ListDetailsForm
           onSubmit={createForm.handleCreate}
           onCancel={createForm.handleCancelCreate}
           pending={createForm.createPending}
@@ -100,9 +108,12 @@ export function ListsScreen() {
         open={switcherOpen}
         lists={lists}
         selectedListId={selectedListId}
+        itemCounts={switcherItemCounts}
+        focusEditListId={focusEditListId}
         onSelect={selectList}
         onClose={closeSwitcher}
         onCreate={handleCreateFromSwitcher}
+        onEdit={handleEditFromSwitcher}
       />
     </div>
   )

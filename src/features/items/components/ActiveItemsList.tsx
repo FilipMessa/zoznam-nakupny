@@ -3,6 +3,7 @@ import { DndContext, closestCenter } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import type { ActiveItem } from '@/features/items/types'
 import { useActiveItemsReorder } from '@/features/items/useActiveItemsReorder'
+import type { EditItemHandler } from '@/features/items/useItemEditForm'
 import { ActiveItemRow } from './ActiveItemRow'
 
 export interface ActiveItemsListProps {
@@ -12,7 +13,7 @@ export interface ActiveItemsListProps {
   onReorder?: (itemId: string, activeOrder: number) => void
   editingItemId: string | null
   onStartEdit: (id: string) => void
-  onSubmitEdit: (id: string, text: string) => void
+  onSubmitEdit: EditItemHandler
   onCancelEdit: () => void
   openSwipeItemId: string | null
   onSwipeOpenChange: (itemId: string, open: boolean) => void

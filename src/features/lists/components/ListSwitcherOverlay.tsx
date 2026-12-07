@@ -1,5 +1,6 @@
-import { Box, Button, Drawer } from '@chakra-ui/react'
+import { Box, Button, Drawer, Flex, Grid } from '@chakra-ui/react'
 import { Plus, X } from 'lucide-react'
+import { useRef } from 'react'
 import type { ShoppingList } from '@/features/lists/types'
 import { ListSwitcherItem } from './ListSwitcherItem'
 
@@ -7,19 +8,27 @@ export interface ListSwitcherOverlayProps {
   open: boolean
   lists: ShoppingList[]
   selectedListId: string | null
+  itemCounts?: ReadonlyMap<string, number>
+  focusEditListId?: string
   onSelect: (listId: string) => void
   onClose: () => void
   onCreate: () => void
+  onEdit: (listId: string) => void
 }
 
 export function ListSwitcherOverlay({
   open,
   lists,
   selectedListId,
+  itemCounts,
+  focusEditListId,
   onSelect,
   onClose,
   onCreate,
+  onEdit,
 }: ListSwitcherOverlayProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const editButtonRef = useRef<HTMLButtonElement>(null)
   if (!open) {
     return null
   }
@@ -27,7 +36,8 @@ export function ListSwitcherOverlay({
   return (
     <Drawer.Root
       open={open}
-      placement="bottom"
+      placement="top"
+      initialFocusEl={() => editButtonRef.current ?? titleRef.current}
       onOpenChange={(details) => {
         if (!details.open) {
           onClose()
@@ -39,110 +49,96 @@ export function ListSwitcherOverlay({
         onClick={onClose}
         pos="absolute"
         inset="0"
-        w="100%"
-        h="100%"
+        w="full"
         zIndex="50"
         bg="rgba(28, 21, 16, 0.45)"
-        backdropFilter="blur(2px)"
       />
-      <Drawer.Positioner
-        pos="absolute"
-        inset="0"
-        w="100%"
-        h="100%"
-        zIndex="50"
-        display="flex"
-        alignItems="flex-end"
-      >
+      <Drawer.Positioner pos="absolute" inset="0" w="full" zIndex="50">
         <Drawer.Content
-          aria-label="Prepnúť zoznam"
           w="full"
-          maxH="78dvh"
+          h="100dvh"
+          maxH="100dvh"
           display="flex"
           flexDirection="column"
-          bg="bg.panel"
-          borderTopRadius="22px"
-          boxShadow="0 -6px 32px rgba(28, 21, 16, 0.14)"
+          bg="bg"
           overflow="hidden"
         >
-          <Box
-            pos="relative"
-            display="flex"
-            alignItems="center"
-            justifyContent="center"
-            padding="18px 16px 10px"
-            borderBottom="1px solid"
-            borderColor="border"
+          <Flex
+            flexDirection="column"
+            alignItems="flex-start"
+            gap="6px"
+            padding="12px 16px 0"
           >
-            <Box
-              aria-hidden="true"
-              pos="absolute"
-              top="8px"
-              left="50%"
-              transform="translateX(-50%)"
-              w="32px"
-              h="4px"
-              borderRadius="2px"
-              bg="border"
-            />
-            <Box fontWeight="800" fontSize="16px" color="fg">
-              Moje zoznamy
-            </Box>
+            <Flex w="full" alignItems="center" justifyContent="space-between">
+              <Drawer.Title
+                ref={titleRef}
+                tabIndex={-1}
+                outline="none"
+                fontWeight="900"
+                fontSize="19px"
+              >
+                Moje zoznamy
+              </Drawer.Title>
+              <Button
+                type="button"
+                onClick={onClose}
+                aria-label="Zatvoriť"
+                minW="44px"
+                h="44px"
+                p="0"
+                variant="ghost"
+                color="fg.secondary"
+              >
+                <X size={20} />
+              </Button>
+            </Flex>
             <Button
               type="button"
-              onClick={onClose}
-              aria-label="Zatvoriť"
-              pos="absolute"
-              right="12px"
-              top="14px"
-              minW="30px"
-              minH="30px"
-              bg="bg.muted"
-              color="fg.muted"
+              onClick={onCreate}
+              gap="6px"
+              minH="44px"
+              padding="0 12px"
+              fontWeight="800"
+              color="terracotta.emphasized"
+              bg="terracotta.subtle"
+              borderRadius="10px"
             >
-              <X size={16} />
+              <Plus size={18} />
+              Vytvoriť nový zoznam
             </Button>
-          </Box>
+          </Flex>
           <Box
-            as="ul"
             overflowY="auto"
             flex="1 1 auto"
-            padding="8px 0"
-            listStyle="none"
-            m="0"
+            minH="0"
+            padding="8px 16px 20px"
           >
-            {lists.map((list) => (
-              <ListSwitcherItem
-                key={list.id}
-                list={list}
-                selected={list.id === selectedListId}
-                onSelect={(listId) => {
-                  onSelect(listId)
-                  onClose()
-                }}
-              />
-            ))}
+            <Grid
+              as="ul"
+              templateColumns="repeat(2, minmax(0, 1fr))"
+              gap="10px"
+              listStyle="none"
+              m="0"
+              p="0"
+            >
+              {lists.map((list) => (
+                <ListSwitcherItem
+                  key={list.id}
+                  list={list}
+                  selected={list.id === selectedListId}
+                  itemCount={itemCounts?.get(list.id)}
+                  onEdit={onEdit}
+                  editButtonRef={
+                    list.id === focusEditListId ? editButtonRef : undefined
+                  }
+                  onSelect={(listId) => {
+                    onSelect(listId)
+                    onClose()
+                  }}
+                />
+              ))}
+            </Grid>
           </Box>
-          <Button
-            type="button"
-            onClick={onCreate}
-            display="flex"
-            alignItems="center"
-            justifyContent="center"
-            gap="8px"
-            w="calc(100% - 24px)"
-            m="8px 12px 20px"
-            padding="13px"
-            fontWeight="700"
-            fontSize="15px"
-            color="terracotta.solid"
-            bg="terracotta.subtle"
-            border="1.5px dashed rgba(200, 98, 43, 0.35)"
-            borderRadius="12px"
-          >
-            <Plus size={18} />
-            Vytvoriť nový zoznam
-          </Button>
         </Drawer.Content>
       </Drawer.Positioner>
     </Drawer.Root>

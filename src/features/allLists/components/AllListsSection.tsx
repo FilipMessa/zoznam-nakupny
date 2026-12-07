@@ -11,6 +11,8 @@ import {
 } from '@/features/allLists/allListsService'
 import type { ShoppingItem } from '@/features/items/types'
 import type { ShoppingList } from '@/features/lists/types'
+import { ListIdentity } from '@/features/lists/components/ListIdentity'
+import { resolveListColor } from '@/features/lists/listService'
 
 export interface AllListsSectionProps {
   list: ShoppingList
@@ -39,7 +41,6 @@ function AllListsSectionImpl({
   onSelectAddTarget,
 }: AllListsSectionProps) {
   const {
-    listColor,
     sortableData,
     sortableIds,
     openSwipeItemId,
@@ -88,15 +89,9 @@ function AllListsSectionImpl({
         >
           {expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
         </IconButton>
-        <Box
-          as="span"
-          aria-hidden="true"
-          data-testid="list-color-dot"
-          w="8px"
-          h="8px"
-          borderRadius="50%"
-          flexShrink="0"
-          bg={listColor.solid}
+        <ListIdentity
+          tone={resolveListColor(list.color, list.id).solid}
+          icon={list.icon}
         />
         <chakra.button
           type="button"

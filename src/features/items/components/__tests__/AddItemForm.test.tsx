@@ -3,6 +3,8 @@ import { render, screen, waitFor } from '@/test/render'
 import userEvent from '@testing-library/user-event'
 import { AddItemForm } from '@/features/items/components/AddItemForm'
 
+vi.mock('@/constants/featureFlags', () => ({ ITEM_QUANTITY_ENABLED: true }))
+
 const noSuggestions = () => []
 
 // Calls the submit callback with the trimmed value, clears the input
@@ -38,7 +40,30 @@ describe('AddItemForm', () => {
     )
     await user.click(screen.getByRole('button', { name: /pridať/i }))
 
-    expect(onSubmit).toHaveBeenCalledWith('mlieko')
+    expect(onSubmit).toHaveBeenCalledWith('mlieko', undefined)
+  })
+
+  it('reveals and focuses optional quantity, then clears it after adding', async () => {
+    const onSubmit = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <AddItemForm suggest={noSuggestions} onSubmit={onSubmit} error={null} />,
+    )
+
+    const name = screen.getByRole('textbox', { name: 'Položka' })
+    expect(screen.queryByRole('textbox', { name: /množstvo/i })).toBeNull()
+    await user.type(name, 'Múka')
+    await user.click(screen.getByRole('button', { name: 'Množstvo' }))
+
+    const quantity = screen.getByRole('textbox', { name: /množstvo/i })
+    expect(quantity).toHaveFocus()
+    await user.type(quantity, '  0,5 kg  {Enter}')
+
+    expect(onSubmit).toHaveBeenCalledWith('Múka', '0,5 kg')
+    expect(name).toHaveFocus()
+    expect(name).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Množstvo' }))
+    expect(screen.getByRole('textbox', { name: /množstvo/i })).toHaveValue('')
   })
 
   it('clears the input immediately after submitting', async () => {

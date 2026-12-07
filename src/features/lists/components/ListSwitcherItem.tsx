@@ -1,65 +1,121 @@
-import { Box, Button } from '@chakra-ui/react'
-import { Clock } from 'lucide-react'
+import { Box, Flex, Text, chakra } from '@chakra-ui/react'
+import { Check, Clock, Pencil } from 'lucide-react'
+import type { Ref } from 'react'
 import type { ShoppingList } from '@/features/lists/types'
+import { resolveListColor } from '@/features/lists/listService'
+import { ListIdentity } from './ListIdentity'
 
 export interface ListSwitcherItemProps {
   list: ShoppingList
   selected: boolean
+  itemCount?: number
   onSelect: (listId: string) => void
+  onEdit: (listId: string) => void
+  editButtonRef?: Ref<HTMLButtonElement>
 }
 
 export function ListSwitcherItem({
   list,
   selected,
+  itemCount,
   onSelect,
+  onEdit,
+  editButtonRef,
 }: ListSwitcherItemProps) {
+  const tone = resolveListColor(list.color, list.id)
+
   return (
-    <Box as="li" m="2px 10px">
-      <Button
+    <Box as="li" position="relative" minW="0">
+      <chakra.button
         type="button"
         aria-current={selected ? 'true' : undefined}
         onClick={() => onSelect(list.id)}
-        display="flex"
-        alignItems="center"
-        gap="12px"
+        position="relative"
+        display="grid"
+        gridTemplateColumns="minmax(0, 1fr)"
+        alignContent="end"
+        justifyItems="start"
+        gap="3px"
         w="full"
-        minH="54px"
-        padding="0 14px"
-        bg={selected ? 'terracotta.subtle' : 'transparent'}
-        border="1.5px solid"
-        borderColor={selected ? 'rgba(200, 98, 43, 0.18)' : 'transparent'}
-        borderRadius="12px"
-        justifyContent="flex-start"
+        h="full"
+        minH="110px"
+        padding="12px"
+        bg={tone.subtle}
+        border="1px solid"
+        borderColor={selected ? tone.solid : 'transparent'}
+        borderRadius="14px"
         textAlign="left"
-        fontWeight={selected ? '900' : '600'}
-        fontSize="16px"
-        color={selected ? 'terracotta.solid' : 'fg'}
+        color="fg"
+        cursor="pointer"
+        _hover={{ borderColor: tone.solid }}
+        _focusVisible={{
+          outline: '2px solid',
+          outlineColor: 'terracotta.emphasized',
+          outlineOffset: '2px',
+        }}
       >
-        <Box
-          aria-hidden="true"
-          w="8px"
-          h="8px"
-          borderRadius="50%"
-          flexShrink="0"
-          bg={selected ? 'terracotta.solid' : 'border'}
-        />
-        {list.name}
-        {/* Always rendered, space always reserved -- see ActiveItemRow for
-            why this can't be a conditional mount. */}
-        <Box
+        <Flex alignItems="center" h="36px">
+          <ListIdentity tone={tone.solid} icon={list.icon} size={27} />
+        </Flex>
+        <Text
           as="span"
-          title={list.pendingSync ? 'Zoznam čaká na odoslanie' : undefined}
-          aria-label={list.pendingSync ? 'Zoznam čaká na odoslanie' : undefined}
-          aria-hidden={list.pendingSync ? undefined : true}
-          visibility={list.pendingSync ? 'visible' : 'hidden'}
-          color="fg.subtle"
-          flexShrink="0"
-          display="flex"
-          ml="auto"
+          fontWeight="800"
+          fontSize="16px"
+          lineHeight="1.25"
+          overflowWrap="anywhere"
         >
-          <Clock size={15} />
-        </Box>
-      </Button>
+          {list.name}
+        </Text>
+        {itemCount !== undefined && (
+          <Text as="span" color="fg.secondary" fontSize="13px" lineHeight="1.4">
+            Položky · {itemCount}
+          </Text>
+        )}
+        <Flex
+          position="absolute"
+          top="15px"
+          right="52px"
+          gap="5px"
+          alignItems="center"
+          color={tone.solid}
+        >
+          {list.pendingSync && (
+            <Box
+              as="span"
+              title="Zoznam čaká na odoslanie"
+              aria-label="Zoznam čaká na odoslanie"
+            >
+              <Clock size={15} />
+            </Box>
+          )}
+          {selected && <Check size={18} aria-hidden="true" />}
+        </Flex>
+      </chakra.button>
+      <chakra.button
+        ref={editButtonRef}
+        type="button"
+        aria-label={`Upraviť zoznam ${list.name}`}
+        title="Upraviť zoznam"
+        aria-haspopup="dialog"
+        onClick={() => onEdit(list.id)}
+        position="absolute"
+        top="4px"
+        right="4px"
+        display="grid"
+        placeItems="center"
+        w="44px"
+        h="44px"
+        borderRadius="10px"
+        color="fg.secondary"
+        cursor="pointer"
+        _hover={{ bg: 'blackAlpha.100' }}
+        _focusVisible={{
+          outline: '2px solid',
+          outlineColor: 'terracotta.emphasized',
+        }}
+      >
+        <Pencil size={17} aria-hidden="true" />
+      </chakra.button>
     </Box>
   )
 }

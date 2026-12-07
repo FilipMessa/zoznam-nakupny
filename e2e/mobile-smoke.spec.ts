@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { deleteApp, type App } from 'firebase-admin/app'
+import { ITEM_QUANTITY_ENABLED } from '../src/constants/featureFlags'
 import {
   getAdminApp,
   seedSignedInMemberWithList,
@@ -61,10 +62,10 @@ test.afterAll(async () => {
 })
 
 test.describe('mobile shopping list flow (Pixel 7)', () => {
-  test('add an item, mark it done, and use the list switcher bottom sheet', async ({
+  test('add an item, mark it done, and use the list switcher cards', async ({
     page,
   }, testInfo) => {
-    // This spec is specifically about mobile touch-target/bottom-sheet
+    // This spec is specifically about mobile card switcher
     // behavior, so it only needs to run under the Pixel 7 project; running it
     // under `chromium` too would be redundant with the desktop smoke test.
     // (A describe-level `test.skip(callback, description)` can't be used here
@@ -86,11 +87,23 @@ test.describe('mobile shopping list flow (Pixel 7)', () => {
     await expect(addInput).toBeVisible()
     await addInput.click()
     await addInput.fill('mlieko')
+    const quantityToggle = page.getByRole('button', { name: 'Množstvo' })
+    if (ITEM_QUANTITY_ENABLED) {
+      await quantityToggle.tap()
+      const quantity = page.getByRole('textbox', { name: /množstvo/i })
+      await expect(quantity).toBeFocused()
+      await quantity.fill('2 l')
+    } else {
+      await expect(quantityToggle).toHaveCount(0)
+    }
     const addButton = page.getByRole('button', { name: /pridať/i })
     await expect(addButton).toBeVisible()
     await addButton.click()
 
     await expect(page.getByText('mlieko')).toBeVisible()
+    await expect(page.getByText('2 l', { exact: true })).toHaveCount(
+      ITEM_QUANTITY_ENABLED ? 1 : 0,
+    )
 
     // --- Check it off and confirm it moves to "Kúpené" ----------------------
     const activeSection = page.getByRole('heading', { name: /na kúpu/i })
@@ -118,6 +131,11 @@ test.describe('mobile shopping list flow (Pixel 7)', () => {
     await expect(
       page.locator('section', { has: doneSection }).getByText('mlieko'),
     ).toBeVisible()
+    await expect(
+      page
+        .locator('section', { has: doneSection })
+        .getByText('2 l', { exact: true }),
+    ).toHaveCount(ITEM_QUANTITY_ENABLED ? 1 : 0)
 
     await doneSection.getByRole('button').click()
     await addInput.fill('ml')
@@ -125,6 +143,7 @@ test.describe('mobile shopping list flow (Pixel 7)', () => {
     await expect(addInput).toBeFocused()
     await expect(addInput).toHaveValue('')
     await expect(page.getByText('mlieko', { exact: true })).toBeVisible()
+    await expect(page.getByText('2 l', { exact: true })).toHaveCount(0)
 
     await expect(doneSection).toHaveText(/Kúpené · 0/i)
     await itemCheckbox.click({ force: true })
@@ -143,25 +162,29 @@ test.describe('mobile shopping list flow (Pixel 7)', () => {
       page.locator('section', { has: activeSection }).getByText('mlieko'),
     ).toBeVisible()
 
-    // --- Open the list switcher and confirm it renders as a bottom sheet ---
     const switcherTrigger = page.getByRole('button', {
       name: /prepnúť zoznam/i,
     })
-    await expect(switcherTrigger).toBeVisible()
     await switcherTrigger.click()
 
-    const dialog = page.getByRole('dialog')
+    const dialog = page.getByRole('dialog', { name: 'Moje zoznamy' })
     await expect(dialog).toBeVisible()
     await expect(dialog).toHaveAttribute('aria-modal', 'true')
-
-    // --- Close it via the backdrop ------------------------------------------
-    const backdrop = page.getByTestId('list-switcher-backdrop')
-    await expect(backdrop).toBeVisible()
-    // The backdrop div is purely decorative (dismissal is driven by an
-    // outside-pointerdown listener on the document, not a click on this
-    // element specifically), so it never itself receives pointer events --
-    // force the click past that check.
-    await backdrop.click({ position: { x: 2, y: 2 }, force: true })
+    await expect(
+      dialog.getByRole('button', { name: /Nákupný zoznam/ }).first(),
+    ).toBeVisible()
+    await dialog.getByRole('button', { name: 'Zatvoriť' }).click()
     await expect(dialog).toBeHidden()
+
+    await page.getByRole('button', { name: 'Ďalšie možnosti' }).click()
+    await page.getByRole('menuitem', { name: 'Upraviť zoznam' }).click()
+    const editor = page.getByRole('dialog', { name: 'Upraviť zoznam' })
+    await editor.getByRole('button', { name: 'Modrá' }).click()
+    await editor.getByRole('button', { name: 'Vianočný stromček' }).click()
+    await editor.getByRole('button', { name: 'Uložiť' }).click()
+
+    const header = page.getByRole('banner')
+    await expect(header).toHaveCSS('background-color', 'rgb(234, 240, 247)')
+    await expect(header.locator('.lucide-tree-pine')).toBeVisible()
   })
 })

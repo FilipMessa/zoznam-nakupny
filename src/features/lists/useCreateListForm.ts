@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useOnlineStatus } from '@/lib/useOnlineStatus'
 import { validateListName } from './listService'
 import { createList, generateListId } from './listApi'
-import type { CreateListError } from './types'
+import type { ListDetailsFormError, ListDetails } from './types'
 
 export interface UseCreateListFormParams {
   uid: string
@@ -17,9 +17,9 @@ export interface UseCreateListFormResult {
   showCreateForm: boolean
   openCreateForm: () => void
   handleCancelCreate: () => void
-  handleCreate: (name: string) => Promise<void>
+  handleCreate: (details: ListDetails) => Promise<void>
   createPending: boolean
-  createError: CreateListError | null
+  createError: ListDetailsFormError | null
 }
 
 export function useCreateListForm({
@@ -28,7 +28,9 @@ export function useCreateListForm({
 }: UseCreateListFormParams): UseCreateListFormResult {
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [createPending, setCreatePending] = useState(false)
-  const [createError, setCreateError] = useState<CreateListError | null>(null)
+  const [createError, setCreateError] = useState<ListDetailsFormError | null>(
+    null,
+  )
   const isOnline = useOnlineStatus()
 
   const openCreateForm = () => {
@@ -40,9 +42,9 @@ export function useCreateListForm({
     setCreateError(null)
   }
 
-  const handleCreate = async (name: string) => {
+  const handleCreate = async (details: ListDetails) => {
     setCreateError(null)
-    const result = validateListName(name)
+    const result = validateListName(details.name)
     if (!result.ok) {
       setCreateError('invalid-name')
       return
@@ -51,7 +53,7 @@ export function useCreateListForm({
     // The id is minted up front (no round trip) so the new list can be
     // selected without waiting for the write.
     const listId = generateListId()
-    const write = createList(result.name, uid, listId)
+    const write = createList({ ...details, name: result.name }, uid, listId)
     const finish = () => {
       onCreated?.(listId)
       setShowCreateForm(false)

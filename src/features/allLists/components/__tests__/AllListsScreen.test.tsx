@@ -118,7 +118,7 @@ describe('AllListsScreen', () => {
       await user.click(screen.getByRole('button', { name: 'Vytvoriť' }))
 
       expect(mockedCreateList).toHaveBeenCalledWith(
-        'Víkend',
+        { name: 'Víkend' },
         'uid-1',
         'list-new',
       )

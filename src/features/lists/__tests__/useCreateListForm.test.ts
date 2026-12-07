@@ -45,11 +45,11 @@ describe('useCreateListForm', () => {
 
       let submit: Promise<void> = Promise.resolve()
       act(() => {
-        submit = result.current.handleCreate('  Víkend ')
+        submit = result.current.handleCreate({ name: '  Víkend ' })
       })
 
       expect(mockedCreateList).toHaveBeenCalledWith(
-        'Víkend',
+        { name: 'Víkend' },
         'uid-1',
         'list-new',
       )
@@ -73,7 +73,7 @@ describe('useCreateListForm', () => {
       const onCreated = vi.fn()
       const { result } = setup(onCreated)
 
-      await act(() => result.current.handleCreate('Víkend'))
+      await act(() => result.current.handleCreate({ name: 'Víkend' }))
 
       expect(result.current.createError).toBe('unknown')
       expect(result.current.showCreateForm).toBe(true)
@@ -85,7 +85,7 @@ describe('useCreateListForm', () => {
       mockedCreateList.mockResolvedValue()
       const { result } = setup()
 
-      await act(() => result.current.handleCreate('Víkend'))
+      await act(() => result.current.handleCreate({ name: 'Víkend' }))
 
       expect(result.current.showCreateForm).toBe(false)
     })
@@ -101,10 +101,10 @@ describe('useCreateListForm', () => {
       const onCreated = vi.fn()
       const { result } = setup(onCreated)
 
-      await act(() => result.current.handleCreate('Víkend'))
+      await act(() => result.current.handleCreate({ name: 'Víkend' }))
 
       expect(mockedCreateList).toHaveBeenCalledWith(
-        'Víkend',
+        { name: 'Víkend' },
         'uid-1',
         'list-new',
       )
@@ -120,7 +120,7 @@ describe('useCreateListForm', () => {
       mockedCreateList.mockRejectedValue(new Error('boom'))
       const { result } = setup()
 
-      await act(() => result.current.handleCreate('Víkend'))
+      await act(() => result.current.handleCreate({ name: 'Víkend' }))
 
       expect(result.current.createError).toBeNull()
       expect(result.current.showCreateForm).toBe(false)
@@ -133,7 +133,7 @@ describe('useCreateListForm', () => {
     const onCreated = vi.fn()
     const { result } = setup(onCreated)
 
-    await act(() => result.current.handleCreate('   '))
+    await act(() => result.current.handleCreate({ name: '   ' }))
 
     expect(result.current.createError).toBe('invalid-name')
     expect(mockedCreateList).not.toHaveBeenCalled()

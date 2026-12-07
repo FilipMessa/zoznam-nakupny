@@ -37,11 +37,11 @@ import { FAMILY_ID } from '@/constants/family'
 import {
   createList,
   generateListId,
-  renameList,
+  updateList,
   deleteList,
 } from '@/features/lists/listApi'
 
-// Exercises listApi's createList/renameList/deleteList against the real
+// Exercises listApi's createList/updateList/deleteList against the real
 // Auth + Firestore emulators using a genuine signed-in member client (not an
 // admin bypass), so these tests also double as proof that firestore.rules
 // supports the create/rename/cascade-delete access pattern for a real
@@ -160,23 +160,32 @@ async function getItemDocsAsAdmin(listId: string) {
 
 describe('listApi (emulator)', () => {
   describe('createList', () => {
-    it('creates a list doc with the given name and createdBy uid', async () => {
+    it('creates a list with its appearance and author', async () => {
       const uid = await signInAsMember()
 
       const listId = generateListId(db)
 
-      await createList('Groceries', uid, listId, db)
+      await createList(
+        { name: 'Groceries', color: 'sage', icon: 'basket' },
+        uid,
+        listId,
+        db,
+      )
 
       const listDoc = await getListDocAsAdmin(listId)
       expect(listDoc.exists()).toBe(true)
       expect(listDoc.data()?.name).toBe('Groceries')
-      expect(listDoc.data()?.createdBy).toBe(uid)
+      expect(listDoc.data()).toMatchObject({
+        createdBy: uid,
+        color: 'sage',
+        icon: 'basket',
+      })
       expect(listDoc.data()?.createdAt).toBeTruthy()
     })
   })
 
-  describe('renameList', () => {
-    it('updates the name without touching the items subcollection', async () => {
+  describe('updateList', () => {
+    it('updates the name and appearance without touching the items subcollection', async () => {
       await signInAsMember()
       await seedListAsAdmin('list-1', { name: 'Groceries' })
       await seedItemAsAdmin('list-1', 'item-1', {
@@ -184,10 +193,25 @@ describe('listApi (emulator)', () => {
         done: false,
       })
 
-      await renameList('list-1', 'Weekend shop', db)
+      await updateList(
+        'list-1',
+        { name: 'Weekend shop', color: 'blue', icon: null },
+        db,
+      )
 
       const listDoc = await getListDocAsAdmin('list-1')
-      expect(listDoc.data()?.name).toBe('Weekend shop')
+      expect(listDoc.data()).toMatchObject({
+        name: 'Weekend shop',
+        color: 'blue',
+        icon: null,
+      })
+
+      await updateList('list-1', { icon: 'basket' }, db)
+      expect((await getListDocAsAdmin('list-1')).data()).toMatchObject({
+        name: 'Weekend shop',
+        color: 'blue',
+        icon: 'basket',
+      })
 
       const itemSnapshots = await getItemDocsAsAdmin('list-1')
       expect(itemSnapshots.size).toBe(1)

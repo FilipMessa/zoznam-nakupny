@@ -20,6 +20,7 @@ describe('ListSwitcherItem', () => {
       <ListSwitcherItem
         list={makeList({ name: 'Groceries' })}
         selected={false}
+        onEdit={vi.fn()}
         onSelect={vi.fn()}
       />,
     )
@@ -34,11 +35,12 @@ describe('ListSwitcherItem', () => {
       <ListSwitcherItem
         list={makeList({ id: 'list-42' })}
         selected={false}
+        onEdit={vi.fn()}
         onSelect={onSelect}
       />,
     )
 
-    await user.click(screen.getByRole('button'))
+    await user.click(screen.getByRole('button', { name: 'Groceries' }))
 
     expect(onSelect).toHaveBeenCalledWith('list-42')
   })
@@ -48,6 +50,7 @@ describe('ListSwitcherItem', () => {
       <ListSwitcherItem
         list={makeList({ pendingSync: true })}
         selected={false}
+        onEdit={vi.fn()}
         onSelect={vi.fn()}
       />,
     )
@@ -60,6 +63,7 @@ describe('ListSwitcherItem', () => {
       <ListSwitcherItem
         list={makeList({ pendingSync: false })}
         selected={false}
+        onEdit={vi.fn()}
         onSelect={vi.fn()}
       />,
     )

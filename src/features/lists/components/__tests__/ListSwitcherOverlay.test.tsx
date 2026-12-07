@@ -33,6 +33,7 @@ function Harness() {
         selectedListId="list-a"
         onSelect={vi.fn()}
         onClose={() => setOpen(false)}
+        onEdit={vi.fn()}
         onCreate={vi.fn()}
       />
     </div>
@@ -48,6 +49,7 @@ describe('ListSwitcherOverlay', () => {
         selectedListId="list-a"
         onSelect={vi.fn()}
         onClose={vi.fn()}
+        onEdit={vi.fn()}
         onCreate={vi.fn()}
       />,
     )
@@ -64,6 +66,7 @@ describe('ListSwitcherOverlay', () => {
         selectedListId="list-a"
         onSelect={vi.fn()}
         onClose={vi.fn()}
+        onEdit={vi.fn()}
         onCreate={vi.fn()}
       />,
     )
@@ -113,6 +116,7 @@ describe('ListSwitcherOverlay', () => {
         selectedListId="list-a"
         onSelect={vi.fn()}
         onClose={vi.fn()}
+        onEdit={vi.fn()}
         onCreate={vi.fn()}
       />,
     )
@@ -129,6 +133,7 @@ describe('ListSwitcherOverlay', () => {
         selectedListId="list-a"
         onSelect={vi.fn()}
         onClose={vi.fn()}
+        onEdit={vi.fn()}
         onCreate={vi.fn()}
       />,
     )
@@ -146,6 +151,7 @@ describe('ListSwitcherOverlay', () => {
         selectedListId="list-a"
         onSelect={vi.fn()}
         onClose={onClose}
+        onEdit={vi.fn()}
         onCreate={vi.fn()}
       />,
     )
@@ -165,6 +171,7 @@ describe('ListSwitcherOverlay', () => {
         selectedListId="list-a"
         onSelect={vi.fn()}
         onClose={onClose}
+        onEdit={vi.fn()}
         onCreate={vi.fn()}
       />,
     )
@@ -184,6 +191,7 @@ describe('ListSwitcherOverlay', () => {
         selectedListId="list-a"
         onSelect={vi.fn()}
         onClose={vi.fn()}
+        onEdit={vi.fn()}
         onCreate={onCreate}
       />,
     )

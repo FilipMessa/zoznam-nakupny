@@ -6,7 +6,7 @@ import { AddItemForm } from '@/features/items/components/AddItemForm'
 import { useAllListsScreen } from '@/features/allLists/useAllListsScreen'
 import { AllListsSection } from './AllListsSection'
 import { AllListsDoneSection } from './AllListsDoneSection'
-import { CreateListForm } from '@/features/lists/components/CreateListForm'
+import { ListDetailsForm } from '@/features/lists/components/ListDetailsForm'
 import { DraggedItemPreview } from './DraggedItemPreview'
 import type { ShoppingList } from '@/features/lists/types'
 
@@ -108,6 +108,7 @@ export function AllListsScreen({ lists, onClose }: AllListsScreenProps) {
           ))}
           <AllListsDoneSection
             items={doneItems}
+            lists={lists}
             onUncheck={doneActions.handleUncheckDone}
             onDelete={doneActions.handleDeleteDone}
             onClearAll={doneActions.handleClearAllDone}
@@ -137,7 +138,7 @@ export function AllListsScreen({ lists, onClose }: AllListsScreenProps) {
       )}
 
       {createForm.showCreateForm && (
-        <CreateListForm
+        <ListDetailsForm
           onSubmit={createForm.handleCreate}
           onCancel={createForm.handleCancelCreate}
           pending={createForm.createPending}

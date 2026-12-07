@@ -7,26 +7,35 @@ import {
   VisuallyHidden,
   chakra,
 } from '@chakra-ui/react'
-import { Plus } from 'lucide-react'
-import { useAddItemForm } from '@/features/items/useAddItemForm'
+import { Hash, Plus, X } from 'lucide-react'
+import { ITEM_QUANTITY_ENABLED } from '@/constants/featureFlags'
+import {
+  useAddItemForm,
+  type AddItemHandler,
+} from '@/features/items/useAddItemForm'
 import type { AddItemError, PurchaseMemoryEntry } from '@/features/items/types'
 
 export interface AddItemFormProps {
   /** Suggestions for the typed text (usePurchaseSuggestions). */
   suggest: (text: string) => PurchaseMemoryEntry[]
-  onSubmit: (item: string | PurchaseMemoryEntry) => void
+  onSubmit: AddItemHandler
   error: AddItemError | null
 }
 
 export function AddItemForm({ suggest, onSubmit, error }: AddItemFormProps) {
   const {
     text,
+    quantity,
+    showQuantity,
     suggestions,
     handleTextChange,
+    handleQuantityChange,
+    toggleQuantity,
     inputRef,
     handleSubmit,
     submitItem,
   } = useAddItemForm(onSubmit, suggest)
+  const quantityLabel = showQuantity ? 'Odstrániť množstvo' : 'Množstvo'
 
   return (
     <chakra.form
@@ -58,7 +67,33 @@ export function AddItemForm({ suggest, onSubmit, error }: AddItemFormProps) {
           ))}
         </Flex>
       )}
-      <Flex align="center" gap="10px">
+      {ITEM_QUANTITY_ENABLED && showQuantity && (
+        <Flex id="add-item-quantity" align="center" gap="10px" pb="8px">
+          <chakra.label
+            htmlFor="add-item-quantity-input"
+            fontSize="14px"
+            fontWeight="600"
+          >
+            Množstvo (voliteľné)
+          </chakra.label>
+          <Input
+            id="add-item-quantity-input"
+            type="text"
+            autoFocus
+            value={quantity}
+            onChange={handleQuantityChange}
+            placeholder="napr. 2 ks"
+            enterKeyHint="send"
+            h="44px"
+            minW="0"
+            fontSize="16px"
+            borderRadius="10px"
+            focusRingColor="terracotta.solid"
+            flex="1"
+          />
+        </Flex>
+      )}
+      <Flex align="center" gap="8px">
         <VisuallyHidden asChild>
           <chakra.label htmlFor="add-item-text-input">Položka</chakra.label>
         </VisuallyHidden>
@@ -85,6 +120,31 @@ export function AddItemForm({ suggest, onSubmit, error }: AddItemFormProps) {
             outline: 'none',
           }}
         />
+        {ITEM_QUANTITY_ENABLED && (
+          <IconButton
+            type="button"
+            variant="ghost"
+            aria-expanded={showQuantity}
+            aria-controls={showQuantity ? 'add-item-quantity' : undefined}
+            aria-label={quantityLabel}
+            title={quantityLabel}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={toggleQuantity}
+            minW="touchTarget"
+            minH="touchTarget"
+            borderRadius="12px"
+            bg={showQuantity ? 'terracotta.subtle' : 'bg.muted'}
+            color="fg"
+            flexShrink="0"
+            _hover={{ bg: 'terracotta.subtle' }}
+          >
+            {showQuantity ? (
+              <X aria-hidden="true" />
+            ) : (
+              <Hash aria-hidden="true" />
+            )}
+          </IconButton>
+        )}
         <IconButton
           type="submit"
           className="icon-btn"

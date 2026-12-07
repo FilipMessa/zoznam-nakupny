@@ -78,6 +78,7 @@ const config = defineConfig({
         },
         fg: {
           DEFAULT: { value: '#1c1510' },
+          secondary: { value: '#604d40' },
           muted: { value: '#8a7a6e' },
           subtle: { value: '#c2af9f' },
         },

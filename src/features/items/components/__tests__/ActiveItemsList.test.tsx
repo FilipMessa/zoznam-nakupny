@@ -185,7 +185,9 @@ describe('ActiveItemsList', () => {
     ]
     render(<ActiveItemsList {...makeProps({ items, editingItemId: 'b' })} />)
 
-    expect(screen.getByRole('textbox')).toHaveValue('vajcia')
+    expect(screen.getByRole('textbox', { name: 'Názov položky' })).toHaveValue(
+      'vajcia',
+    )
     expect(screen.getAllByRole('checkbox')).toHaveLength(1)
   })
 

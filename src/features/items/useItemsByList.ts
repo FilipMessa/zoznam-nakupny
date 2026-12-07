@@ -9,7 +9,15 @@ import { sortItems, type SortedItems } from './itemService'
 // pendingSync flip), which must not tear down and recreate subscriptions.
 const ID_SEPARATOR = '/'
 
-const NO_ITEMS: SortedItems = { active: [], done: [] }
+interface ListItemsSnapshot extends SortedItems {
+  hasCompleteSnapshot: boolean
+}
+
+const NO_ITEMS: ListItemsSnapshot = {
+  active: [],
+  done: [],
+  hasCompleteSnapshot: false,
+}
 
 // Realtime items of several Lists at once, split into active/done like the
 // single-list screen does: one subscribeItems per id, added and removed as
@@ -21,16 +29,30 @@ const NO_ITEMS: SortedItems = { active: [], done: [] }
 // the other lists don't re-render.
 export function useItemsByList(
   listIds: readonly string[],
-): ReadonlyMap<string, SortedItems> {
-  const [snapshots, setSnapshots] = useState<ReadonlyMap<string, SortedItems>>(
-    () => new Map(),
-  )
+): ReadonlyMap<string, ListItemsSnapshot> {
+  const [snapshots, setSnapshots] = useState<
+    ReadonlyMap<string, ListItemsSnapshot>
+  >(() => new Map())
   const subscriptions = useRef(new Map<string, Unsubscribe>())
   const idsKey = listIds.join(ID_SEPARATOR)
   const ids = useMemo(
     () => (idsKey === '' ? [] : idsKey.split(ID_SEPARATOR)),
     [idsKey],
   )
+  const [previousIds, setPreviousIds] = useState(ids)
+  if (previousIds !== ids) {
+    setPreviousIds(ids)
+    setSnapshots((previous) => {
+      const current = new Map<string, ListItemsSnapshot>()
+      for (const id of ids) {
+        const snapshot = previous.get(id)
+        if (snapshot) {
+          current.set(id, snapshot)
+        }
+      }
+      return current
+    })
+  }
 
   useEffect(() => {
     const wanted = new Set(ids)
@@ -45,8 +67,12 @@ export function useItemsByList(
       if (!active.has(listId)) {
         active.set(
           listId,
-          subscribeItems(listId, (items) => {
-            setSnapshots((prev) => new Map(prev).set(listId, sortItems(items)))
+          subscribeItems(listId, (items, fromCache) => {
+            const snapshot = {
+              ...sortItems(items),
+              hasCompleteSnapshot: !fromCache,
+            }
+            setSnapshots((prev) => new Map(prev).set(listId, snapshot))
           }),
         )
       }
@@ -63,10 +89,8 @@ export function useItemsByList(
     }
   }, [])
 
-  // Built from the requested ids rather than from `snapshots`, which still
-  // holds the last snapshot of a list that has since been removed.
   return useMemo(() => {
-    const byList = new Map<string, SortedItems>()
+    const byList = new Map<string, ListItemsSnapshot>()
     for (const listId of ids) {
       byList.set(listId, snapshots.get(listId) ?? NO_ITEMS)
     }

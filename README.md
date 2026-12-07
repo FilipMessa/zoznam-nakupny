@@ -11,12 +11,13 @@ A mobile-first web app for a family's shared shopping lists. Members sign in wit
 - **Shared lists, live.** Every family member sees every list, and items appear, move and get checked off on all devices at once.
 - **Works offline.** It is an installable PWA with Firestore's persistent cache, so you can keep checking items off in a store with no signal. Changes sync when you're back online.
 - **Purchase Memory.** The app remembers what the family buys and how often. Typing two letters suggests the most likely item, ranked by the list you're adding to. Clearing the purchased section doesn't lose the suggestions.
+- **List colors and icons.** Tap the current list name to browse list cards. Use **Vytvoriť nový zoznam** for a new list. Tap the pencil on a card or open **Ďalšie možnosti → Upraviť zoznam** from the list to change its name, color or icon. The chosen color also tints the open list header.
 - **All Lists view.** Every list on one screen, with drag and drop between lists and a single add-item bar that targets the list you pick.
 - **Mobile-first details.** Swipe to reveal actions, drag to reorder, tap a row to check it off, and each item shows who added it.
 
 | Shopping list | Suggestions | All Lists | List switcher | Sign-in |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/list.png" alt="A shopping list with items to buy and a purchased section" width="160"> | <img src="docs/screenshots/suggestions.png" alt="Add-item suggestions after typing two letters" width="160"> | <img src="docs/screenshots/all-lists.png" alt="All lists on one screen with an add target selected" width="160"> | <img src="docs/screenshots/list-switcher.png" alt="The list switcher bottom sheet" width="160"> | <img src="docs/screenshots/sign-in.png" alt="Sign-in screen" width="160"> |
+| <img src="docs/screenshots/list.png" alt="A shopping list with items to buy and a purchased section" width="160"> | <img src="docs/screenshots/suggestions.png" alt="Add-item suggestions after typing two letters" width="160"> | <img src="docs/screenshots/all-lists.png" alt="All lists on one screen with an add target selected" width="160"> | <img src="docs/screenshots/list-switcher.png" alt="The list picker in an earlier app version" width="160"> | <img src="docs/screenshots/sign-in.png" alt="Sign-in screen" width="160"> |
 
 The screenshots use demo data in the local Firebase emulators.
 
@@ -99,6 +100,8 @@ npm run dev
 ```
 
 Starts the Vite dev server at `http://localhost:5173`.
+
+Item quantities are hidden by default. Set `ITEM_QUANTITY_ENABLED` to `true` in [featureFlags.ts](./src/constants/featureFlags.ts) to show saved quantities and enable the **#** control for entering them.
 
 ## Tests
 

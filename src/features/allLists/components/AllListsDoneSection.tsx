@@ -3,13 +3,13 @@ import { Box, Text } from '@chakra-ui/react'
 import { PurchasedSection } from '@/features/items/components/PurchasedSection'
 import { DoneItemRow } from '@/features/items/components/DoneItemRow'
 import { useSwipeRowRegistry } from '@/features/items/useSwipeRowRegistry'
-import {
-  listColorFor,
-  type DoneItemWithOrigin,
-} from '@/features/allLists/allListsService'
+import { resolveListColor } from '@/features/lists/listService'
+import type { ShoppingList } from '@/features/lists/types'
+import { type DoneItemWithOrigin } from '@/features/allLists/allListsService'
 
 export interface AllListsDoneSectionProps {
   items: DoneItemWithOrigin[]
+  lists: ShoppingList[]
   onUncheck: (itemId: string) => void
   onDelete: (itemId: string) => void
   onClearAll: () => void
@@ -17,11 +17,15 @@ export interface AllListsDoneSectionProps {
 
 function AllListsDoneSectionImpl({
   items,
+  lists,
   onUncheck,
   onDelete,
   onClearAll,
 }: AllListsDoneSectionProps) {
   const { openSwipeItemId, handleSwipeOpenChange } = useSwipeRowRegistry()
+  const originColors = new Map(
+    lists.map(({ id, color }) => [id, resolveListColor(color, id).solid]),
+  )
 
   return (
     <PurchasedSection count={items.length} onClear={onClearAll}>
@@ -40,7 +44,7 @@ function AllListsDoneSectionImpl({
             <DoneItemRow
               key={item.id}
               item={item}
-              originColor={listColorFor(listId).solid}
+              originColor={originColors.get(listId)}
               onUncheck={onUncheck}
               onDelete={onDelete}
               isSwipeOpen={openSwipeItemId === item.id}

@@ -25,6 +25,7 @@ const mockedOnSnapshot = vi.mocked(onSnapshot)
 type FakeDoc = ReturnType<typeof fakeDoc>
 type SnapshotCallback = (snapshot: {
   docs: FakeDoc[]
+  metadata: { fromCache: boolean }
   docChanges: () => { type: 'added' | 'modified' | 'removed'; doc: FakeDoc }[]
 }) => void
 
@@ -43,8 +44,9 @@ function fakeDoc(
 function fakeSnapshot(
   docs: FakeDoc[],
   changes: { type: 'added' | 'modified' | 'removed'; doc: FakeDoc }[],
+  fromCache = false,
 ) {
-  return { docs, docChanges: () => changes }
+  return { docs, docChanges: () => changes, metadata: { fromCache } }
 }
 
 function subscribeForTest() {
@@ -142,18 +144,22 @@ describe('subscribeItems', () => {
     capturedCallback(fakeSnapshot([], []))
 
     expect(onNext).toHaveBeenCalledTimes(1)
-    expect(onNext).toHaveBeenCalledWith([])
+    expect(onNext).toHaveBeenCalledWith([], false)
   })
 
   it('re-emits the same array reference for a no-change (metadata-only) snapshot', () => {
-    const onNext = vi.fn<(items: ShoppingItem[]) => void>()
+    const onNext = vi.fn<(items: ShoppingItem[], fromCache: boolean) => void>()
     subscribeItems('list-1', onNext)
     const docA = fakeDoc('a', { text: 'mlieko', status: 'active' })
 
-    capturedCallback(fakeSnapshot([docA], [{ type: 'added', doc: docA }]))
+    capturedCallback(fakeSnapshot([docA], [{ type: 'added', doc: docA }], true))
     capturedCallback(fakeSnapshot([docA], []))
 
     expect(onNext).toHaveBeenCalledTimes(2)
     expect(onNext.mock.calls[1][0]).toBe(onNext.mock.calls[0][0])
+    expect(onNext.mock.calls.map(([, fromCache]) => fromCache)).toEqual([
+      true,
+      false,
+    ])
   })
 })

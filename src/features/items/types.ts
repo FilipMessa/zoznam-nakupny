@@ -8,9 +8,13 @@ export type AddItemError = 'unknown'
 export type MoveItemResult =
   { ok: true } | { ok: false; reason: 'source-missing' | 'dest-list-missing' }
 
-export interface ShoppingItem {
-  id: string
+export interface ItemDetails {
   text: string
+  quantity?: string
+}
+
+export interface ShoppingItem extends ItemDetails {
+  id: string
   status: ShoppingItemStatus
   activeOrder: number | null
   completedAt: Timestamp | null

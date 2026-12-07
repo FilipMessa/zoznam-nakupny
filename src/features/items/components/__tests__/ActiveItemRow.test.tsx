@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@/test/render'
 import userEvent from '@testing-library/user-event'
 import {
@@ -8,6 +8,16 @@ import {
 import { withSwipeParent } from '@/test/withSwipeParent'
 import { touchGesture } from '@/test/touchGesture'
 import type { ShoppingItem } from '@/features/items/types'
+
+const flags = vi.hoisted(() => ({ quantityEnabled: false }))
+vi.mock('@/constants/featureFlags', () => ({
+  get ITEM_QUANTITY_ENABLED() {
+    return flags.quantityEnabled
+  },
+}))
+afterEach(() => {
+  flags.quantityEnabled = false
+})
 
 // Rendered under a parent that owns the open state, as in the app.
 const ActiveItemRow = withSwipeParent(ControlledActiveItemRow)
@@ -681,7 +691,7 @@ describe('ActiveItemRow', () => {
       const user = userEvent.setup()
       render(<ActiveItemRow {...makeProps({ isEditing: true, onCheck })} />)
 
-      await user.click(screen.getByRole('textbox'))
+      await user.click(screen.getByRole('textbox', { name: 'Názov položky' }))
 
       expect(onCheck).not.toHaveBeenCalled()
     })
@@ -798,28 +808,69 @@ describe('ActiveItemRow', () => {
         />,
       )
 
-      expect(screen.getByRole('textbox')).toHaveValue('mlieko')
+      expect(
+        screen.getByRole('textbox', { name: 'Názov položky' }),
+      ).toHaveValue('mlieko')
       expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     })
 
-    it('submits the trimmed text on Enter', async () => {
+    it('submits the trimmed text without clearing a hidden quantity', async () => {
       const onSubmitEdit = vi.fn()
       const user = userEvent.setup()
       render(
         <ActiveItemRow
           {...makeProps({
-            item: makeActiveItem({ id: 'item-1', text: 'mlieko' }),
+            item: makeActiveItem({
+              id: 'item-1',
+              text: 'mlieko',
+              quantity: '2 l',
+            }),
             isEditing: true,
             onSubmitEdit,
           })}
         />,
       )
 
-      const input = screen.getByRole('textbox')
+      const input = screen.getByRole('textbox', { name: 'Názov položky' })
+      expect(screen.queryByRole('textbox', { name: /množstvo/i })).toBeNull()
       await user.clear(input)
       await user.type(input, '  mlieko 2l  {Enter}')
 
-      expect(onSubmitEdit).toHaveBeenCalledWith('item-1', 'mlieko 2l')
+      expect(onSubmitEdit).toHaveBeenCalledWith('item-1', { text: 'mlieko 2l' })
+    })
+
+    it('keeps editing when focus moves to the quantity and clears it when saved empty', async () => {
+      flags.quantityEnabled = true
+      const onSubmitEdit = vi.fn()
+      const onCancelEdit = vi.fn()
+      const user = userEvent.setup()
+      render(
+        <ActiveItemRow
+          {...makeProps({
+            item: makeActiveItem({
+              id: 'item-1',
+              text: 'mlieko',
+              quantity: '2 l',
+            }),
+            isEditing: true,
+            onSubmitEdit,
+            onCancelEdit,
+          })}
+        />,
+      )
+
+      await user.tab()
+      const quantity = screen.getByRole('textbox', { name: /množstvo/i })
+      expect(quantity).toHaveFocus()
+      expect(quantity).toHaveValue('2 l')
+      expect(onSubmitEdit).not.toHaveBeenCalled()
+      expect(onCancelEdit).not.toHaveBeenCalled()
+
+      await user.clear(quantity)
+      await user.click(screen.getByRole('button', { name: 'Uložiť položku' }))
+      expect(onSubmitEdit).toHaveBeenCalledExactlyOnceWith('item-1', {
+        quantity: '',
+      })
     })
 
     it('cancels without saving on Escape', async () => {
@@ -837,7 +888,7 @@ describe('ActiveItemRow', () => {
         />,
       )
 
-      const input = screen.getByRole('textbox')
+      const input = screen.getByRole('textbox', { name: 'Názov položky' })
       await user.type(input, ' 2l')
       await user.keyboard('{Escape}')
 
@@ -857,11 +908,11 @@ describe('ActiveItemRow', () => {
         />,
       )
 
-      const input = screen.getByRole('textbox')
+      const input = screen.getByRole('textbox', { name: 'Názov položky' })
       fireEvent.change(input, { target: { value: 'chlieb' } })
       fireEvent.blur(input)
 
-      expect(onSubmitEdit).toHaveBeenCalledWith('item-1', 'chlieb')
+      expect(onSubmitEdit).toHaveBeenCalledWith('item-1', { text: 'chlieb' })
     })
 
     it('does not save on blur after an Escape cancel', () => {
@@ -878,7 +929,7 @@ describe('ActiveItemRow', () => {
         />,
       )
 
-      const input = screen.getByRole('textbox')
+      const input = screen.getByRole('textbox', { name: 'Názov položky' })
       fireEvent.change(input, { target: { value: 'chlieb' } })
       fireEvent.keyDown(input, { key: 'Escape' })
       fireEvent.blur(input)
@@ -901,7 +952,7 @@ describe('ActiveItemRow', () => {
         />,
       )
 
-      const input = screen.getByRole('textbox')
+      const input = screen.getByRole('textbox', { name: 'Názov položky' })
       await user.clear(input)
       await user.type(input, '   {Enter}')
 

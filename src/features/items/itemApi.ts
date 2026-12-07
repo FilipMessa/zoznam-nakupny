@@ -33,7 +33,12 @@ import {
   purchaseMemoryEntryId,
   validateItemText,
 } from './itemService'
-import type { MoveItemResult, PurchaseMemoryEntry, ShoppingItem } from './types'
+import type {
+  ItemDetails,
+  MoveItemResult,
+  PurchaseMemoryEntry,
+  ShoppingItem,
+} from './types'
 
 export interface ItemAuthor {
   uid: string
@@ -42,11 +47,11 @@ export interface ItemAuthor {
 
 // Realtime subscription to a List's Items, oldest first. Calls `onNext` on
 // every snapshot (including metadata-only ones, hence
-// `includeMetadataChanges`) with the full item array -- see
+// `includeMetadataChanges`) with the items and their cache status -- see
 // createSnapshotMapper for the pendingSync stamp and reference stability.
 export function subscribeItems(
   listId: string,
-  onNext: (items: ShoppingItem[]) => void,
+  onNext: (items: ShoppingItem[], fromCache: boolean) => void,
   firestore: Firestore = db,
 ): Unsubscribe {
   const itemsQuery = query(
@@ -59,7 +64,7 @@ export function subscribeItems(
     itemsQuery,
     { includeMetadataChanges: true },
     (snapshot) => {
-      onNext(mapSnapshot(snapshot))
+      onNext(mapSnapshot(snapshot), snapshot.metadata.fromCache)
     },
   )
 }
@@ -85,19 +90,21 @@ export function subscribePurchaseMemory(
 
 export async function addItem(
   listId: string,
-  text: string,
+  details: ItemDetails,
   author: ItemAuthor,
   activeItems: ShoppingItem[],
   firestore: Firestore = db,
 ): Promise<string> {
-  const result = validateItemText(text)
+  const result = validateItemText(details.text)
   if (!result.ok) {
     throw new Error('invalid-item-text')
   }
 
+  const quantity = details.quantity?.trim()
   const itemRef = doc(collection(firestore, itemsCollectionPath(listId)))
   await setDoc(itemRef, {
     text: result.text,
+    ...(quantity && { quantity }),
     status: 'active',
     activeOrder: nextActiveOrder(activeItems),
     completedAt: null,
@@ -167,12 +174,14 @@ export async function uncheckItem(
 
 // Brings a done Item back from the Done section because a Member picked its
 // suggestion: like uncheckItem, plus the Member who added it now becomes its
-// author (the avatar shows who asked for it this time).
+// author. An omitted quantity preserves the saved value; an empty input
+// clears it when the Member re-adds the Item with quantity entry enabled.
 export async function readdPurchasedItem(
   listId: string,
   itemId: string,
   author: ItemAuthor,
   activeItems: ShoppingItem[],
+  quantity: string | undefined,
   firestore: Firestore = db,
 ): Promise<void> {
   const itemRef = doc(firestore, itemsCollectionPath(listId), itemId)
@@ -180,23 +189,30 @@ export async function readdPurchasedItem(
     ...restoreItemPatch(nextActiveOrder(activeItems), serverTimestamp()),
     createdBy: author.uid,
     createdByName: author.displayName?.trim() || deleteField(),
+    ...(quantity !== undefined && {
+      quantity: quantity.trim() || deleteField(),
+    }),
   })
 }
 
-export async function editItemText(
+export async function editItem(
   listId: string,
   itemId: string,
-  text: string,
+  details: Partial<ItemDetails>,
   firestore: Firestore = db,
 ): Promise<void> {
-  const result = validateItemText(text)
-  if (!result.ok) {
+  const result =
+    details.text === undefined ? undefined : validateItemText(details.text)
+  if (result && !result.ok) {
     throw new Error('invalid-item-text')
   }
 
   const itemRef = doc(firestore, itemsCollectionPath(listId), itemId)
   await updateDoc(itemRef, {
-    text: result.text,
+    ...(result && { text: result.text }),
+    ...(details.quantity !== undefined && {
+      quantity: details.quantity.trim() || deleteField(),
+    }),
     updatedAt: serverTimestamp(),
   })
 }
@@ -291,9 +307,11 @@ export async function moveItemToList(
       return { ok: false, reason: 'dest-list-missing' }
     }
 
+    const { text, quantity } = sourceSnap.data() as ItemDetails
     transaction.delete(sourceItemRef)
     transaction.set(destItemRef, {
-      text: item.text,
+      text,
+      ...(quantity && { quantity }),
       status: item.status,
       activeOrder: destActiveOrder,
       completedAt: item.completedAt,

@@ -8,6 +8,7 @@ import * as itemApi from '@/features/items/itemApi'
 import { notify } from '@/lib/toaster'
 import type { PurchaseMemoryEntry, ShoppingItem } from '@/features/items/types'
 import type { ShoppingList } from '@/features/lists/types'
+import { ITEM_QUANTITY_ENABLED } from '@/constants/featureFlags'
 
 vi.mock('@/features/auth/useAuth', () => ({ useAuth: vi.fn() }))
 vi.mock('@/features/items/itemApi', () => ({
@@ -162,7 +163,7 @@ describe('useAllListsScreen', () => {
   beforeEach(() => {
     scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
     mockedSubscribeItems.mockImplementation((listId, onNext) => {
-      listeners.set(listId, onNext)
+      listeners.set(listId, (items) => onNext(items, false))
       return () => listeners.delete(listId)
     })
     mockedSubscribePurchaseMemory.mockImplementation((onNext) => {
@@ -539,12 +540,18 @@ describe('useAllListsScreen', () => {
         'done-1',
         author,
         [],
+        ITEM_QUANTITY_ENABLED ? '' : undefined,
       )
       expect(mockedAddItem).not.toHaveBeenCalled()
 
       act(() => result.current.addTarget.selectAddTarget('list-2'))
       await act(() => result.current.addTarget.handleAdd(makeEntry('Mlieko')))
-      expect(mockedAddItem).toHaveBeenCalledWith('list-2', 'Mlieko', author, [])
+      expect(mockedAddItem).toHaveBeenCalledWith(
+        'list-2',
+        { text: 'Mlieko' },
+        author,
+        [],
+      )
     })
 
     it('selectAddTarget sets the target and expands a collapsed section', () => {
@@ -585,12 +592,12 @@ describe('useAllListsScreen', () => {
       act(() => result.current.addTarget.selectAddTarget('list-1'))
 
       await act(async () => {
-        await result.current.addTarget.handleAdd('chlieb')
+        await result.current.addTarget.handleAdd('chlieb', '2 ks')
       })
 
       expect(mockedAddItem).toHaveBeenCalledWith(
         'list-1',
-        'chlieb',
+        { text: 'chlieb', quantity: '2 ks' },
         { uid: 'uid-1', displayName: 'Jana' },
         items,
       )
