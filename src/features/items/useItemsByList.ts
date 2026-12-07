@@ -10,12 +10,16 @@ import { sortItems, type SortedItems } from './itemService'
 const ID_SEPARATOR = '/'
 
 interface ListItemsSnapshot extends SortedItems {
+  // False until the list's first snapshot arrives (the placeholder below).
+  loaded: boolean
+  // True once a snapshot came from the server rather than the local cache.
   hasCompleteSnapshot: boolean
 }
 
 const NO_ITEMS: ListItemsSnapshot = {
   active: [],
   done: [],
+  loaded: false,
   hasCompleteSnapshot: false,
 }
 
@@ -70,6 +74,7 @@ export function useItemsByList(
           subscribeItems(listId, (items, fromCache) => {
             const snapshot = {
               ...sortItems(items),
+              loaded: true,
               hasCompleteSnapshot: !fromCache,
             }
             setSnapshots((prev) => new Map(prev).set(listId, snapshot))

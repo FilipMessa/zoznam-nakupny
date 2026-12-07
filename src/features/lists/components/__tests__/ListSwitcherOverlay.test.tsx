@@ -202,4 +202,43 @@ describe('ListSwitcherOverlay', () => {
 
     expect(onCreate).toHaveBeenCalledTimes(1)
   })
+
+  it('renders an all-lists button that calls onOpenAllLists', async () => {
+    const onOpenAllLists = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <ListSwitcherOverlay
+        open={true}
+        lists={lists}
+        selectedListId="list-a"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onCreate={vi.fn()}
+        onOpenAllLists={onOpenAllLists}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Všetky zoznamy' }))
+
+    expect(onOpenAllLists).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no all-lists button without onOpenAllLists', () => {
+    render(
+      <ListSwitcherOverlay
+        open={true}
+        lists={lists}
+        selectedListId="list-a"
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onCreate={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.queryByRole('button', { name: 'Všetky zoznamy' }),
+    ).not.toBeInTheDocument()
+  })
 })

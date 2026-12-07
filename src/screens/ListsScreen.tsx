@@ -27,6 +27,7 @@ export function ListsScreen() {
     closeSwitcher,
     handleCreateFromSwitcher,
     handleEditFromSwitcher,
+    handleAllListsFromSwitcher,
     allListsOpen,
     openAllLists,
     closeAllLists,
@@ -114,6 +115,7 @@ export function ListsScreen() {
         onClose={closeSwitcher}
         onCreate={handleCreateFromSwitcher}
         onEdit={handleEditFromSwitcher}
+        onOpenAllLists={handleAllListsFromSwitcher}
       />
     </div>
   )

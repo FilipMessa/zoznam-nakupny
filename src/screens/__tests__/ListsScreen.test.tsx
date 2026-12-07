@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { Timestamp } from 'firebase/firestore'
-import { render, screen, waitFor } from '@/test/render'
+import { render, screen, waitFor, within } from '@/test/render'
 import userEvent from '@testing-library/user-event'
 import { ListsScreen } from '@/screens/ListsScreen'
 import { useAuth } from '@/features/auth/useAuth'
@@ -9,6 +9,7 @@ import { useSelectedListId } from '@/features/lists/useSelectedListId'
 import * as listApi from '@/features/lists/listApi'
 import type { ShoppingList } from '@/features/lists/types'
 
+import { useItemsByList } from '@/features/items/useItemsByList'
 vi.mock('@/features/auth/useAuth', () => ({ useAuth: vi.fn() }))
 vi.mock('@/features/lists/useLists', () => ({ useLists: vi.fn() }))
 vi.mock('@/features/lists/useSelectedListId', () => ({
@@ -26,7 +27,7 @@ vi.mock('@/features/auth/authApi', () => ({ signOutUser: vi.fn() }))
 // The selected list's items screen has its own suite; stub it so this one
 // never touches useItems/Firestore.
 vi.mock('@/features/items/useItemsByList', () => ({
-  useItemsByList: () => new Map(),
+  useItemsByList: vi.fn(() => new Map()),
 }))
 vi.mock('@/features/items/components/ShoppingListScreen', () => ({
   ShoppingListScreen: () => <div data-testid="shopping-list-screen" />,
@@ -281,6 +282,52 @@ describe('ListsScreen — all lists screen', () => {
 
     expect(screen.queryByTestId('all-lists-screen')).not.toBeInTheDocument()
     expect(screen.getByTestId('shopping-list-screen')).toBeInTheDocument()
+  })
+
+  it('opens the all-lists screen from the list switcher, which stays closed on the way back', async () => {
+    render(<ListsScreen />)
+
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Prepnúť zoznam' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Všetky zoznamy' }),
+    )
+
+    expect(screen.getByTestId('all-lists-screen')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Späť' }))
+
+    expect(screen.getByTestId('shopping-list-screen')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows switcher item counts from the cache only while offline', async () => {
+    const cached = {
+      active: [{ id: 'i1' }, { id: 'i2' }],
+      done: [],
+      loaded: true,
+      hasCompleteSnapshot: false,
+    }
+    vi.mocked(useItemsByList).mockReturnValue(
+      new Map([['list-1', cached]]) as never,
+    )
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    const user = userEvent.setup()
+
+    const { unmount } = render(<ListsScreen />)
+    await user.click(screen.getByRole('button', { name: 'Prepnúť zoznam' }))
+    await screen.findByRole('dialog')
+    expect(screen.queryByText('Položky · 2')).not.toBeInTheDocument()
+    unmount()
+
+    onLine.mockReturnValue(false)
+    render(<ListsScreen />)
+    await user.click(screen.getByRole('button', { name: 'Prepnúť zoznam' }))
+    expect(await screen.findByText('Položky · 2')).toBeInTheDocument()
+
+    onLine.mockRestore()
+    vi.mocked(useItemsByList).mockImplementation(() => new Map())
   })
 
   it('falls back to the empty state (not a stale all-lists screen) once every list is gone', async () => {

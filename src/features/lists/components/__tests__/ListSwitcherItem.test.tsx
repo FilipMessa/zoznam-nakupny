@@ -72,4 +72,32 @@ describe('ListSwitcherItem', () => {
       screen.queryByTitle('Zoznam čaká na odoslanie'),
     ).not.toBeInTheDocument()
   })
+
+  it('shows the item count when it is known', () => {
+    render(
+      <ListSwitcherItem
+        list={makeList()}
+        selected={false}
+        itemCount={3}
+        onEdit={vi.fn()}
+        onSelect={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Položky · 3')).toBeInTheDocument()
+  })
+
+  it('keeps the count line out of the accessible name until it is known', () => {
+    render(
+      <ListSwitcherItem
+        list={makeList({ name: 'Groceries' })}
+        selected={false}
+        onEdit={vi.fn()}
+        onSelect={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByText(/Položky/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Groceries' })).toBeVisible()
+  })
 })

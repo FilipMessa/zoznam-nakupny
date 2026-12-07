@@ -1,5 +1,5 @@
 import { Box, Button, Drawer, Flex, Grid } from '@chakra-ui/react'
-import { Plus, X } from 'lucide-react'
+import { LayoutList, Plus, X } from 'lucide-react'
 import { useRef } from 'react'
 import type { ShoppingList } from '@/features/lists/types'
 import { ListSwitcherItem } from './ListSwitcherItem'
@@ -14,7 +14,24 @@ export interface ListSwitcherOverlayProps {
   onClose: () => void
   onCreate: () => void
   onEdit: (listId: string) => void
+  // Opens the All Lists screen; the button is only shown when provided.
+  onOpenAllLists?: () => void
 }
+
+// Shared by the two actions above the grid of lists.
+const actionButtonProps = {
+  justifyContent: 'flex-start',
+  gap: '6px',
+  w: 'full',
+  h: 'auto',
+  minH: '44px',
+  padding: '6px 12px',
+  fontWeight: '800',
+  lineHeight: '1.2',
+  textAlign: 'left',
+  whiteSpace: 'normal',
+  borderRadius: '10px',
+} as const
 
 export function ListSwitcherOverlay({
   open,
@@ -26,6 +43,7 @@ export function ListSwitcherOverlay({
   onClose,
   onCreate,
   onEdit,
+  onOpenAllLists,
 }: ListSwitcherOverlayProps) {
   const titleRef = useRef<HTMLHeadingElement>(null)
   const editButtonRef = useRef<HTMLButtonElement>(null)
@@ -75,7 +93,7 @@ export function ListSwitcherOverlay({
                 tabIndex={-1}
                 outline="none"
                 fontWeight="900"
-                fontSize="19px"
+                fontSize="1.1875rem"
               >
                 Moje zoznamy
               </Drawer.Title>
@@ -92,26 +110,47 @@ export function ListSwitcherOverlay({
                 <X size={20} />
               </Button>
             </Flex>
-            <Button
-              type="button"
-              onClick={onCreate}
-              gap="6px"
-              minH="44px"
-              padding="0 12px"
-              fontWeight="800"
-              color="terracotta.emphasized"
-              bg="terracotta.subtle"
-              borderRadius="10px"
+            {/* Same two columns and gap as the cards below, so the actions
+                line up with the grid; on the narrowest phones a label wraps
+                instead of the row breaking in two. The visible "Nový zoznam"
+                is contained in the button's accessible name. */}
+            <Grid
+              w="full"
+              templateColumns={
+                onOpenAllLists ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)'
+              }
+              gap="10px"
             >
-              <Plus size={18} />
-              Vytvoriť nový zoznam
-            </Button>
+              <Button
+                type="button"
+                onClick={onCreate}
+                aria-label="Vytvoriť nový zoznam"
+                {...actionButtonProps}
+                color="terracotta.emphasized"
+                bg="terracotta.subtle"
+              >
+                <Plus size={18} aria-hidden="true" />
+                Nový zoznam
+              </Button>
+              {onOpenAllLists && (
+                <Button
+                  type="button"
+                  onClick={onOpenAllLists}
+                  {...actionButtonProps}
+                  color="fg"
+                  bg="bg.muted"
+                >
+                  <LayoutList size={18} aria-hidden="true" />
+                  Všetky zoznamy
+                </Button>
+              )}
+            </Grid>
           </Flex>
           <Box
             overflowY="auto"
             flex="1 1 auto"
             minH="0"
-            padding="8px 16px 20px"
+            padding="10px 16px 20px"
           >
             <Grid
               as="ul"

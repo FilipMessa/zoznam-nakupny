@@ -39,9 +39,9 @@ export function ListSwitcherItem({
         w="full"
         h="full"
         minH="110px"
-        padding="12px"
+        padding="11px"
         bg={tone.subtle}
-        border="1px solid"
+        border="2px solid"
         borderColor={selected ? tone.solid : 'transparent'}
         borderRadius="14px"
         textAlign="left"
@@ -60,24 +60,31 @@ export function ListSwitcherItem({
         <Text
           as="span"
           fontWeight="800"
-          fontSize="16px"
+          fontSize="1rem"
           lineHeight="1.25"
           overflowWrap="anywhere"
         >
           {list.name}
         </Text>
-        {itemCount !== undefined && (
-          <Text as="span" color="fg.secondary" fontSize="13px" lineHeight="1.4">
-            Položky · {itemCount}
-          </Text>
-        )}
+        {/* Always rendered so the name doesn't jump up when the count
+            arrives a moment after the switcher opens. */}
+        <Text
+          as="span"
+          color="fg.secondary"
+          fontSize="0.8125rem"
+          lineHeight="1.4"
+          visibility={itemCount === undefined ? 'hidden' : undefined}
+          aria-hidden={itemCount === undefined ? true : undefined}
+        >
+          {itemCount === undefined ? '\u00a0' : `Položky · ${itemCount}`}
+        </Text>
         <Flex
           position="absolute"
-          top="15px"
-          right="52px"
+          top="14px"
+          right="51px"
           gap="5px"
           alignItems="center"
-          color={tone.solid}
+          color="fg"
         >
           {list.pendingSync && (
             <Box

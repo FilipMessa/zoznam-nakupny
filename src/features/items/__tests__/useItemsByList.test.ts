@@ -64,6 +64,7 @@ describe('useItemsByList', () => {
     expect(result.current.get('a')).toEqual({
       active: [],
       done: [],
+      loaded: false,
       hasCompleteSnapshot: false,
     })
   })
@@ -73,6 +74,7 @@ describe('useItemsByList', () => {
 
     emit('a', [], true)
     expect(result.current.get('a')?.hasCompleteSnapshot).toBe(false)
+    expect(result.current.get('a')?.loaded).toBe(true)
 
     emit('a', [])
     expect(result.current.get('a')?.hasCompleteSnapshot).toBe(true)
@@ -93,6 +95,7 @@ describe('useItemsByList', () => {
     expect(result.current.get('a')).toEqual({
       active: [earlier, later],
       done: [done],
+      loaded: true,
       hasCompleteSnapshot: true,
     })
   })

@@ -7,6 +7,7 @@ import { useCreateListForm } from '@/features/lists/useCreateListForm'
 import { useEditListForm } from '@/features/lists/useEditListForm'
 import { useDeleteListFlow } from '@/features/lists/useDeleteListFlow'
 import { useItemsByList } from '@/features/items/useItemsByList'
+import { useOnlineStatus } from '@/lib/useOnlineStatus'
 
 export function useListsScreen() {
   const uid = useSignedInUid()
@@ -65,6 +66,12 @@ export function useListsScreen() {
     setAllListsOpen(false)
   }
 
+  // Closes the switcher too, so it isn't still open on the way back.
+  const handleAllListsFromSwitcher = () => {
+    closeSwitcher()
+    openAllLists()
+  }
+
   // If every list disappears while the All Lists screen is open (the last
   // list was deleted, possibly by another Member), ListsScreen falls back
   // to the empty-lists state -- but without this, allListsOpen would stay
@@ -92,9 +99,12 @@ export function useListsScreen() {
   const switcherItems = useItemsByList(
     switcherOpen ? lists.map(({ id }) => id) : [],
   )
+  const isOnline = useOnlineStatus()
   const switcherItemCounts = new Map<string, number>()
   for (const [id, snapshot] of switcherItems) {
-    if (snapshot.hasCompleteSnapshot) {
+    // Online, wait for the server so a stale cache doesn't flash a wrong
+    // count; offline the cache is all there is, so show what it holds.
+    if (snapshot.hasCompleteSnapshot || (!isOnline && snapshot.loaded)) {
       switcherItemCounts.set(id, snapshot.active.length)
     }
   }
@@ -116,6 +126,7 @@ export function useListsScreen() {
     closeSwitcher,
     handleCreateFromSwitcher,
     handleEditFromSwitcher,
+    handleAllListsFromSwitcher,
     allListsOpen,
     openAllLists,
     closeAllLists,

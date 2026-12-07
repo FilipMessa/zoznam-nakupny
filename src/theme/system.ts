@@ -115,8 +115,10 @@ const config = defineConfig({
           solid: { value: '#3f8f86' },
           subtle: { value: '#e8f3f2' },
         },
+        // amber and sky are darker than the rest so their icon still reaches
+        // 3:1 against their own subtle tint (list switcher cards).
         amber: {
-          solid: { value: '#b8862e' },
+          solid: { value: '#a67824' },
           subtle: { value: '#f7f0e2' },
         },
         rose: {
@@ -128,7 +130,7 @@ const config = defineConfig({
           subtle: { value: '#eef3ea' },
         },
         sky: {
-          solid: { value: '#4a93b5' },
+          solid: { value: '#3f88aa' },
           subtle: { value: '#e8f2f6' },
         },
         mauve: {
