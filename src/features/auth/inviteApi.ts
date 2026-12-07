@@ -32,7 +32,13 @@ export async function redeemInviteCode(
     }
 
     const memberRef = doc(firestore, MEMBERS_COLLECTION_PATH, uid)
-    await setDoc(memberRef, { uid, joinedAt: serverTimestamp() })
+    // firestore.rules only accept the doc if `inviteCode` names a valid
+    // invite for this Family.
+    await setDoc(memberRef, {
+      uid,
+      inviteCode: code,
+      joinedAt: serverTimestamp(),
+    })
 
     return { ok: true }
   } catch {

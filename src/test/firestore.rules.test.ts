@@ -13,6 +13,7 @@ const OTHER_UID = 'other-user'
 const MEMBER_UID = 'member-user'
 const NON_MEMBER_UID = 'non-member-user'
 const INVITE_CODE = 'ABC123'
+const OTHER_FAMILY_INVITE_CODE = 'OTHERFAM'
 const LIST_ID = 'list-1'
 const ITEM_ID = 'item-1'
 const MEMORY_PATH = `families/${FAMILY_ID}/purchaseMemory`
@@ -57,6 +58,9 @@ beforeEach(async () => {
       purchaseCount: 1,
     })
     await setDoc(doc(db, 'invites', INVITE_CODE), { familyId: FAMILY_ID })
+    await setDoc(doc(db, 'invites', OTHER_FAMILY_INVITE_CODE), {
+      familyId: 'some-other-family',
+    })
   })
 })
 
@@ -151,16 +155,36 @@ describe('firestore.rules', () => {
       await assertFails(getDocs(collection(db, 'invites')))
     })
 
-    it('can create its own members doc but not one for another uid', async () => {
+    it('cannot create its own members doc without a valid invite code', async () => {
       const db = testEnv.authenticatedContext(NON_MEMBER_UID).firestore()
-      await assertSucceeds(
-        setDoc(doc(db, `families/${FAMILY_ID}/members`, NON_MEMBER_UID), {
+      const memberRef = doc(db, `families/${FAMILY_ID}/members`, NON_MEMBER_UID)
+      await assertFails(setDoc(memberRef, { uid: NON_MEMBER_UID }))
+      await assertFails(
+        setDoc(memberRef, { uid: NON_MEMBER_UID, inviteCode: 'NOPE404' }),
+      )
+      await assertFails(
+        setDoc(memberRef, { uid: NON_MEMBER_UID, inviteCode: 42 }),
+      )
+      await assertFails(
+        setDoc(memberRef, {
           uid: NON_MEMBER_UID,
+          inviteCode: OTHER_FAMILY_INVITE_CODE,
         }),
       )
+    })
+
+    it('can create its own members doc with a valid invite code, but not one for another uid', async () => {
+      const db = testEnv.authenticatedContext(NON_MEMBER_UID).firestore()
       await assertFails(
         setDoc(doc(db, `families/${FAMILY_ID}/members`, OTHER_UID), {
           uid: OTHER_UID,
+          inviteCode: INVITE_CODE,
+        }),
+      )
+      await assertSucceeds(
+        setDoc(doc(db, `families/${FAMILY_ID}/members`, NON_MEMBER_UID), {
+          uid: NON_MEMBER_UID,
+          inviteCode: INVITE_CODE,
         }),
       )
     })

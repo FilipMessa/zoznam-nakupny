@@ -126,6 +126,20 @@ describe('inviteApi.redeemInviteCode (emulator)', () => {
     expect(memberDoc.data()?.uid).toBe(uid)
   })
 
+  it('cannot be bypassed by writing members/{uid} directly without a valid code', async () => {
+    const uid = await signInAsNewUser()
+    const memberRef = doc(db, `families/${FAMILY_ID}/members`, uid)
+
+    await expect(setDoc(memberRef, { uid })).rejects.toMatchObject({
+      code: 'permission-denied',
+    })
+    await expect(
+      setDoc(memberRef, { uid, inviteCode: WRONG_FAMILY_INVITE_CODE }),
+    ).rejects.toMatchObject({ code: 'permission-denied' })
+    const memberDoc = await getMemberDocAsAdmin(uid)
+    expect(memberDoc.exists()).toBe(false)
+  })
+
   it('returns invalid-code and writes nothing for a non-existent invite code', async () => {
     const uid = await signInAsNewUser()
 
