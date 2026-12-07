@@ -213,6 +213,58 @@ describe('ShoppingListScreen — purchase suggestions', () => {
     expect(mockedAddItem).not.toHaveBeenCalled()
   })
 
+  it('brings the done item back when its name is typed and submitted, ignoring case and diacritics', async () => {
+    mockedUseItems.mockReturnValue({
+      items: [
+        makeItem({ id: 'a', text: 'chlieb', activeOrder: 1 }),
+        makeItem({
+          id: 'b',
+          status: 'done',
+          activeOrder: null,
+          text: 'Šunka',
+        }),
+      ],
+      itemsLoading: false,
+    })
+    render(<ShoppingListScreen listId="list-1" />)
+
+    await typeInto('  sunka{Enter}').typed
+
+    expect(itemApi.readdPurchasedItem).toHaveBeenCalledWith(
+      'list-1',
+      'b',
+      author,
+      [expect.objectContaining({ id: 'a' })],
+      ITEM_QUANTITY_ENABLED ? '' : undefined,
+    )
+    expect(mockedAddItem).not.toHaveBeenCalled()
+  })
+
+  it('adds a new item when the typed name only resembles a done one', async () => {
+    mockedUseItems.mockReturnValue({
+      items: [
+        makeItem({
+          id: 'b',
+          status: 'done',
+          activeOrder: null,
+          text: 'Mlieko',
+        }),
+      ],
+      itemsLoading: false,
+    })
+    render(<ShoppingListScreen listId="list-1" />)
+
+    await typeInto('Mlieko plnotučné{Enter}').typed
+
+    expect(mockedAddItem).toHaveBeenCalledWith(
+      'list-1',
+      { text: 'Mlieko plnotučné' },
+      author,
+      [],
+    )
+    expect(itemApi.readdPurchasedItem).not.toHaveBeenCalled()
+  })
+
   it('does not suggest a name that is already on the list to buy', async () => {
     givenPurchaseMemory([makeEntry('Mlieko'), makeEntry('Mlieko 2x')])
     mockedUseItems.mockReturnValue({

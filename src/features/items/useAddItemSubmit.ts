@@ -11,8 +11,9 @@ export interface UseAddItemSubmitParams {
   listId: string | null
   uid: string
   activeItems: ShoppingItem[]
-  // The target List's done Items, newest first: a picked suggestion brings
-  // its done Item back from here rather than adding a duplicate.
+  // The target List's done Items, newest first: an add whose name matches
+  // one (typed or picked from the suggestions) brings that Item back from
+  // here rather than adding a duplicate.
   doneItems: ShoppingItem[]
   onAddStart: (listId: string) => void
 }
@@ -46,11 +47,11 @@ export function useAddItemSubmit({
     setAddError(null)
     const author = { uid, displayName: user?.displayName }
     try {
-      if (typeof item === 'string') {
-        await addItem(listId, { text: item, quantity }, author, activeItems)
-        return
-      }
-      const purchased = purchasedItemFor(doneItems, item.text)
+      // Typed text and a picked suggestion behave the same: a name already
+      // in the target List's Done section comes back from there (keeping
+      // its own text) instead of being added a second time.
+      const text = typeof item === 'string' ? item : item.text
+      const purchased = purchasedItemFor(doneItems, text)
       if (purchased) {
         await readdPurchasedItem(
           listId,
@@ -61,7 +62,7 @@ export function useAddItemSubmit({
         )
         return
       }
-      await addItem(listId, { text: item.text, quantity }, author, activeItems)
+      await addItem(listId, { text, quantity }, author, activeItems)
     } catch {
       setAddError('unknown')
     }
