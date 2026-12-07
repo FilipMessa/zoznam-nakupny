@@ -14,6 +14,7 @@ import {
   purchaseMemoryEntryId,
   purchaseSuggestions,
   purchasedItemFor,
+  clearedDoneMessage,
 } from '@/features/items/itemService'
 import type {
   ActiveItem,
@@ -694,5 +695,19 @@ describe('purchasedItemFor', () => {
 
     expect(purchasedItemFor(done, 'salat')?.id).toBe('b')
     expect(purchasedItemFor(done, 'salat ladovy')).toBeUndefined()
+  })
+})
+
+describe('clearedDoneMessage', () => {
+  it.each([
+    [1, 'Vyčistené: 1 položka'],
+    [2, 'Vyčistené: 2 položky'],
+    [4, 'Vyčistené: 4 položky'],
+    [5, 'Vyčistené: 5 položiek'],
+    [11, 'Vyčistené: 11 položiek'],
+    [22, 'Vyčistené: 22 položiek'],
+    [100, 'Vyčistené: 100 položiek'],
+  ])('uses the right Slovak plural for %i', (count, expected) => {
+    expect(clearedDoneMessage(count)).toBe(expected)
   })
 })

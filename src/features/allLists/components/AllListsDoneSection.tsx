@@ -28,7 +28,11 @@ function AllListsDoneSectionImpl({
   )
 
   return (
-    <PurchasedSection count={items.length} onClear={onClearAll}>
+    <PurchasedSection
+      count={items.length}
+      onClear={onClearAll}
+      clearLabel="Vyčistiť kúpené zo všetkých zoznamov"
+    >
       {items.length === 0 ? (
         <Text
           padding="0 16px 20px"

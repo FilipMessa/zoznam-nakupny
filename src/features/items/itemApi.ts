@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   orderBy,
@@ -34,9 +35,12 @@ import {
   validateItemText,
 } from './itemService'
 import type {
+  ClearedDoneItems,
+  DeletedItem,
   ItemDetails,
   MoveItemResult,
   PurchaseMemoryEntry,
+  RestoreItemsResult,
   ShoppingItem,
 } from './types'
 
@@ -239,10 +243,16 @@ export async function deleteItem(
   await deleteDoc(itemRef)
 }
 
+// Deletes a List's done Items and returns them whole, so the caller can offer
+// to bring them back (restoreDeletedItems). The list is read with getDocs,
+// which falls back to the local cache offline, so the returned promise
+// settles without the server; `committed` is what waits for it. Every chunk
+// is queued at once (offline, writes queue in order anyway) rather than
+// awaited one by one, which offline would hold back all but the first.
 export async function clearDoneItems(
   listId: string,
   firestore: Firestore = db,
-): Promise<void> {
+): Promise<ClearedDoneItems> {
   const doneQuery = query(
     collection(firestore, itemsCollectionPath(listId)),
     where('status', '==', 'done'),
@@ -251,13 +261,52 @@ export async function clearDoneItems(
 
   // Chunked like deleteList: months of an uncleared Done section can exceed one
   // batch's write limit.
-  for (const docs of chunk(snapshot.docs, MAX_BATCH_WRITES)) {
+  const commits = chunk(snapshot.docs, MAX_BATCH_WRITES).map((docs) => {
     const batch = writeBatch(firestore)
     for (const itemDoc of docs) {
       batch.delete(itemDoc.ref)
     }
-    await batch.commit()
+    return batch.commit()
+  })
+
+  return {
+    listId,
+    // 'estimate' so an Item created a moment ago, offline, still has its
+    // createdAt rather than a null that would be written back.
+    items: snapshot.docs.map((itemDoc) => ({
+      id: itemDoc.id,
+      data: itemDoc.data({ serverTimestamps: 'estimate' }),
+    })),
+    committed: Promise.all(commits).then(() => undefined),
   }
+}
+
+// Writes Items deleted by clearDoneItems back under the same ids with the data
+// they had. If the List is gone meanwhile (another Member deleted it) nothing
+// is written, since ADR 0001's cascade delete would never clean up Items
+// recreated under a deleted List. The List is read with getDoc (cache offline)
+// and the write is a plain batch, not a transaction, because a transaction
+// can't run offline; the sliver between the check and the write is accepted.
+// Like clearDoneItems, resolves without waiting for the server.
+export async function restoreDeletedItems(
+  listId: string,
+  items: DeletedItem[],
+  firestore: Firestore = db,
+): Promise<RestoreItemsResult> {
+  const listSnap = await getDoc(doc(firestore, LISTS_COLLECTION_PATH, listId))
+  if (!listSnap.exists()) {
+    return { ok: false, reason: 'list-missing' }
+  }
+
+  const commits = chunk(items, MAX_BATCH_WRITES).map((part) => {
+    const batch = writeBatch(firestore)
+    for (const { id, data } of part) {
+      batch.set(doc(firestore, itemsCollectionPath(listId), id), data)
+    }
+    return batch.commit()
+  })
+
+  return { ok: true, committed: Promise.all(commits).then(() => undefined) }
 }
 
 // Moves an Item to a different List, preserving its identity (same doc id,

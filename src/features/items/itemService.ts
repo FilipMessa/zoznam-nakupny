@@ -329,3 +329,20 @@ export function planReorder(
   }
   return reorderActiveItems(items, fromIndex, toIndex)
 }
+
+// Slovak plural of "položka": 1 položka, 2-4 položky, 0 and 5+ položiek.
+function itemsCountText(count: number): string {
+  if (count === 1) {
+    return '1 položka'
+  }
+  return count >= 2 && count <= 4 ? `${count} položky` : `${count} položiek`
+}
+
+export function clearedDoneMessage(count: number): string {
+  return `Vyčistené: ${itemsCountText(count)}`
+}
+
+export const UNDO_LABEL = 'Vrátiť'
+export const CLEAR_LIST_DONE_FAILED_MESSAGE = 'Vyčistenie sa nepodarilo.'
+export const UNDO_FAILED_MESSAGE = 'Vrátenie sa nepodarilo'
+export const UNDO_LIST_MISSING_MESSAGE = 'Zoznam už neexistuje'

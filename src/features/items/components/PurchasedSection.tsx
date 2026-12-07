@@ -6,10 +6,12 @@ import { ClearDoneButton } from './ClearDoneButton'
 export function PurchasedSection({
   count,
   onClear,
+  clearLabel,
   children,
 }: {
   count: number
   onClear: () => void
+  clearLabel?: string
   children: ReactNode
 }) {
   const [expanded, setExpanded] = useState(true)
@@ -54,7 +56,11 @@ export function PurchasedSection({
             {children}
             {count > 0 && (
               <Flex justify="flex-end" px="16px" pb="8px">
-                <ClearDoneButton doneCount={count} onClear={onClear} />
+                <ClearDoneButton
+                  doneCount={count}
+                  onClear={onClear}
+                  label={clearLabel}
+                />
               </Flex>
             )}
           </>

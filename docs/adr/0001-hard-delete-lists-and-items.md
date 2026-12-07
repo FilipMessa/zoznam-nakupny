@@ -1,3 +1,7 @@
 # Hard delete for Lists (and their Items), no archive/trash
 
 Deleting a Shopping List permanently deletes it and all its Items (active and done) in the same operation — there is no soft delete, archive state, or recovery mechanism. We considered soft-deleting/archiving Lists to guard against accidental deletion, but rejected it: this is a personal family app where the cost of losing a list (re-typing a few items) is trivial, and archive/trash machinery would add a whole hidden-state concept (archived-list rules, an empty-trash flow) for a low-value safety net. If accidental deletion turns out to be a real problem in practice, a simple confirm dialog is the cheaper fix — not a soft-delete data model.
+
+## Clearing the Done section can be undone, still without a trash
+
+"Vyčistiť kúpené" (on one List and on All Lists) hard-deletes the done Items like everything else, then offers a "Vrátiť" toast for five seconds. Hard delete stands: the undo is not a trash or archive. The deleted Items' data is kept only in the client that cleared them and is written back under the same ids if the Member taps "Vrátiť", so nothing about the data model changes, nothing survives closing the app, and only the most recent clear can be undone. If the List was deleted meanwhile, nothing is restored (that would leave orphan Items under a gone List) and the Member is told. The Purchase Memory is untouched by both the clear and the undo (ADR 0004).

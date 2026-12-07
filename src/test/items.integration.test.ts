@@ -43,6 +43,7 @@ import {
   deleteItem,
   editItem,
   clearDoneItems,
+  restoreDeletedItems,
   moveItemToList,
   readdPurchasedItem,
 } from '@/features/items/itemApi'
@@ -484,7 +485,9 @@ describe('itemApi (emulator)', () => {
         createdBy: uid,
       })
 
-      await clearDoneItems('list-1', db)
+      await (
+        await clearDoneItems('list-1', db)
+      ).committed
 
       const itemSnapshots = await getItemDocsAsAdmin('list-1')
       expect(itemSnapshots.size).toBe(1)
@@ -503,10 +506,151 @@ describe('itemApi (emulator)', () => {
         createdBy: uid,
       })
 
-      await clearDoneItems('list-1', db)
+      await (
+        await clearDoneItems('list-1', db)
+      ).committed
 
       const itemSnapshots = await getItemDocsAsAdmin('list-1')
       expect(itemSnapshots.size).toBe(1)
+    })
+    it('returns the deleted items whole, one per done item', async () => {
+      const uid = await signInAsMember()
+      await seedListAsAdmin('list-1', { name: 'Groceries' })
+      await seedItemAsAdmin('list-1', 'item-1', doneItemData('mlieko', uid))
+      await seedItemAsAdmin('list-1', 'item-2', activeItemData('chlieb', uid))
+
+      const result = await clearDoneItems('list-1', db)
+      await result.committed
+
+      expect(result.listId).toBe('list-1')
+      expect(result.items).toHaveLength(1)
+      expect(result.items[0]).toMatchObject({
+        id: 'item-1',
+        data: { text: 'mlieko', status: 'done', completedBy: uid },
+      })
+    })
+
+    it('returns nothing for a list with no done items', async () => {
+      const uid = await signInAsMember()
+      await seedListAsAdmin('list-1', { name: 'Groceries' })
+      await seedItemAsAdmin('list-1', 'item-1', activeItemData('chlieb', uid))
+
+      const result = await clearDoneItems('list-1', db)
+      await result.committed
+
+      expect(result.items).toEqual([])
+    })
+  })
+
+  describe('restoreDeletedItems', () => {
+    it('re-creates cleared items exactly as they were', async () => {
+      const uid = await signInAsMember()
+      await seedListAsAdmin('list-1', { name: 'Groceries' })
+      const createdAt = Timestamp.fromMillis(1_700_000_000_000)
+      const completedAt = Timestamp.fromMillis(1_700_000_500_000)
+      const updatedAt = Timestamp.fromMillis(1_700_000_600_000)
+      await seedItemAsAdmin('list-1', 'item-1', {
+        text: 'mlieko',
+        quantity: '2 l',
+        status: 'done',
+        activeOrder: null,
+        completedAt,
+        completedBy: 'someone-else',
+        createdBy: uid,
+        createdByName: 'Jana',
+        createdAt,
+        updatedAt,
+      })
+      await seedItemAsAdmin('list-1', 'item-2', doneItemData('vajcia', uid))
+      await seedItemAsAdmin('list-1', 'item-3', activeItemData('chlieb', uid))
+      const before = await getItemDocsAsAdmin('list-1')
+      const originals = new Map(before.docs.map((d) => [d.id, d.data()]))
+
+      const cleared = await clearDoneItems('list-1', db)
+      await cleared.committed
+      expect((await getItemDocsAsAdmin('list-1')).size).toBe(1)
+      const restored = await restoreDeletedItems('list-1', cleared.items, db)
+      expect(restored.ok).toBe(true)
+      if (restored.ok) {
+        await restored.committed
+      }
+
+      const after = await getItemDocsAsAdmin('list-1')
+      expect(after.size).toBe(3)
+      for (const d of after.docs) {
+        expect(d.data()).toEqual(originals.get(d.id))
+      }
+      expect((await getItemDocAsAdmin('list-1', 'item-1')).data()).toEqual({
+        text: 'mlieko',
+        quantity: '2 l',
+        status: 'done',
+        activeOrder: null,
+        completedAt,
+        completedBy: 'someone-else',
+        createdBy: uid,
+        createdByName: 'Jana',
+        createdAt,
+        updatedAt,
+      })
+    })
+
+    it('writes nothing when the list was deleted meanwhile', async () => {
+      const uid = await signInAsMember()
+      await seedListAsAdmin('list-1', { name: 'Groceries' })
+      await seedItemAsAdmin('list-1', 'item-1', doneItemData('mlieko', uid))
+      const cleared = await clearDoneItems('list-1', db)
+      await cleared.committed
+      await deleteList('list-1', db)
+
+      const restored = await restoreDeletedItems('list-1', cleared.items, db)
+
+      expect(restored).toEqual({ ok: false, reason: 'list-missing' })
+      expect((await getItemDocsAsAdmin('list-1')).size).toBe(0)
+    })
+
+    it('leaves the Purchase Memory alone, like clearing does', async () => {
+      const uid = await signInAsMember()
+      await seedListAsAdmin('list-1', { name: 'Groceries' })
+      await seedItemAsAdmin('list-1', 'item-1', activeItemData('mlieko', uid))
+      await checkItem('list-1', 'item-1', 'mlieko', uid, db)
+      const before = (await getMemoryEntryAsAdmin('mlieko')).data()
+
+      const cleared = await clearDoneItems('list-1', db)
+      await cleared.committed
+      const restored = await restoreDeletedItems('list-1', cleared.items, db)
+      if (restored.ok) {
+        await restored.committed
+      }
+
+      expect((await getMemoryEntryAsAdmin('mlieko')).data()).toEqual(before)
+    })
+
+    it('restores more items than fit in one batch', async () => {
+      const uid = await signInAsMember()
+      await seedListAsAdmin('list-1', { name: 'Groceries' })
+      await rulesTestEnv.withSecurityRulesDisabled(async (context) => {
+        const adminDb = context.firestore()
+        for (let start = 0; start < 501; start += 250) {
+          const batch = writeBatch(adminDb)
+          for (let i = start; i < Math.min(start + 250, 501); i += 1) {
+            batch.set(
+              doc(adminDb, `families/${FAMILY_ID}/lists/list-1/items`, `d${i}`),
+              doneItemData(`vec ${i}`, uid),
+            )
+          }
+          await batch.commit()
+        }
+      })
+
+      const cleared = await clearDoneItems('list-1', db)
+      await cleared.committed
+      expect((await getItemDocsAsAdmin('list-1')).size).toBe(0)
+      const restored = await restoreDeletedItems('list-1', cleared.items, db)
+      if (restored.ok) {
+        await restored.committed
+      }
+
+      expect((await getItemDocsAsAdmin('list-1')).size).toBe(501)
     })
   })
 
@@ -749,7 +893,9 @@ describe('itemApi (emulator)', () => {
       )
       expect(moved).toEqual({ ok: true })
       await deleteItem('list-1', 'item-2', db)
-      await clearDoneItems('list-1', db)
+      await (
+        await clearDoneItems('list-1', db)
+      ).committed
       await deleteList('list-1', db)
 
       const after = await getMemoryEntryAsAdmin('mlieko')
@@ -833,7 +979,9 @@ describe('itemApi (emulator)', () => {
       })
       await seedItemAsAdmin('list-1', 'active', activeItemData('chlieb', uid))
 
-      await clearDoneItems('list-1', db)
+      await (
+        await clearDoneItems('list-1', db)
+      ).committed
 
       const itemSnapshots = await getItemDocsAsAdmin('list-1')
       expect(itemSnapshots.docs.map((d) => d.id)).toEqual(['active'])

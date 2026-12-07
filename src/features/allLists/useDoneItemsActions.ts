@@ -1,10 +1,6 @@
 import { useCallback, useMemo } from 'react'
-import {
-  clearDoneItems,
-  deleteItem,
-  uncheckItem,
-} from '@/features/items/itemApi'
-import { notify } from '@/lib/toaster'
+import { deleteItem, uncheckItem } from '@/features/items/itemApi'
+import { useClearDone } from '@/features/items/useClearDone'
 import {
   CLEAR_DONE_FAILED_MESSAGE,
   type DoneItemWithOrigin,
@@ -56,16 +52,15 @@ export function useDoneItemsActions({
     [originListIds],
   )
 
-  const handleClearAllDone = useCallback(async () => {
-    const results = await Promise.allSettled(
-      lists.map((list) => clearDoneItems(list.id)),
-    )
-    const hasFailure = results.some((result) => result.status === 'rejected')
-    if (hasFailure) {
-      console.error('Failed to clear done items for one or more lists', results)
-      notify(CLEAR_DONE_FAILED_MESSAGE, 'error')
-    }
-  }, [lists])
+  const clearDone = useClearDone()
+  const handleClearAllDone = useCallback(
+    () =>
+      clearDone(
+        lists.map(({ id }) => id),
+        CLEAR_DONE_FAILED_MESSAGE,
+      ),
+    [clearDone, lists],
+  )
 
   return { handleUncheckDone, handleDeleteDone, handleClearAllDone }
 }

@@ -34,4 +34,20 @@ describe('ClearDoneButton', () => {
     expect(onClear).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
+
+  it('can carry a custom label', () => {
+    render(
+      <ClearDoneButton
+        doneCount={1}
+        onClear={vi.fn()}
+        label="Vyčistiť kúpené zo všetkých zoznamov"
+      />,
+    )
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Vyčistiť kúpené zo všetkých zoznamov',
+      }),
+    ).toBeInTheDocument()
+  })
 })

@@ -1,4 +1,4 @@
-import type { Timestamp } from 'firebase/firestore'
+import type { DocumentData, Timestamp } from 'firebase/firestore'
 
 export type ShoppingItemStatus = 'active' | 'done'
 
@@ -7,6 +7,27 @@ export type AddItemError = 'unknown'
 
 export type MoveItemResult =
   { ok: true } | { ok: false; reason: 'source-missing' | 'dest-list-missing' }
+
+/** An Item deleted by clearing the Done section, kept whole (its raw
+ * document data, timestamps included) so the undo can write it back exactly
+ * as it was. */
+export interface DeletedItem {
+  id: string
+  data: DocumentData
+}
+
+/** What clearDoneItems deleted from one List. `committed` settles when the
+ * server has acknowledged the deletion -- offline only on reconnect, so
+ * nothing the user sees should wait for it. */
+export interface ClearedDoneItems {
+  listId: string
+  items: DeletedItem[]
+  committed: Promise<void>
+}
+
+/** The outcome of writing deleted Items back (restoreDeletedItems). */
+export type RestoreItemsResult =
+  { ok: true; committed: Promise<void> } | { ok: false; reason: 'list-missing' }
 
 export interface ItemDetails {
   text: string

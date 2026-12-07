@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
-import {
-  checkItem,
-  uncheckItem,
-  deleteItem,
-  clearDoneItems,
-  reorderItem,
-} from './itemApi'
+import { checkItem, uncheckItem, deleteItem, reorderItem } from './itemApi'
+import { CLEAR_LIST_DONE_FAILED_MESSAGE } from './itemService'
+import { useClearDone } from './useClearDone'
 import type { ShoppingItem } from './types'
 
 export interface UseItemActionsParams {
@@ -56,7 +52,11 @@ export function useItemActions({
     [listId],
   )
 
-  const handleClearDone = useCallback(() => clearDoneItems(listId), [listId])
+  const clearDone = useClearDone()
+  const handleClearDone = useCallback(
+    () => clearDone([listId], CLEAR_LIST_DONE_FAILED_MESSAGE),
+    [clearDone, listId],
+  )
 
   return {
     handleCheck,

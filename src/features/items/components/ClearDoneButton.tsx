@@ -3,9 +3,14 @@ import { Button } from '@chakra-ui/react'
 export interface ClearDoneButtonProps {
   doneCount: number
   onClear: () => void
+  label?: string
 }
 
-export function ClearDoneButton({ doneCount, onClear }: ClearDoneButtonProps) {
+export function ClearDoneButton({
+  doneCount,
+  onClear,
+  label = 'Vyčistiť kúpené',
+}: ClearDoneButtonProps) {
   return (
     <Button
       type="button"
@@ -20,7 +25,7 @@ export function ClearDoneButton({ doneCount, onClear }: ClearDoneButtonProps) {
       minW="0"
       _disabled={{ color: 'fg.subtle' }}
     >
-      Vyčistiť kúpené
+      {label}
     </Button>
   )
 }

@@ -5,8 +5,12 @@ import { renderHook, act } from '@testing-library/react'
 import { useAllListsScreen } from '@/features/allLists/useAllListsScreen'
 import { useAuth } from '@/features/auth/useAuth'
 import * as itemApi from '@/features/items/itemApi'
-import { notify } from '@/lib/toaster'
-import type { PurchaseMemoryEntry, ShoppingItem } from '@/features/items/types'
+import { notify, notifyUndo } from '@/lib/toaster'
+import type {
+  ClearedDoneItems,
+  PurchaseMemoryEntry,
+  ShoppingItem,
+} from '@/features/items/types'
 import type { ShoppingList } from '@/features/lists/types'
 import { ITEM_QUANTITY_ENABLED } from '@/constants/featureFlags'
 
@@ -21,8 +25,9 @@ vi.mock('@/features/items/itemApi', () => ({
   uncheckItem: vi.fn(),
   deleteItem: vi.fn(),
   clearDoneItems: vi.fn(),
+  restoreDeletedItems: vi.fn(),
 }))
-vi.mock('@/lib/toaster', () => ({ notify: vi.fn() }))
+vi.mock('@/lib/toaster', () => ({ notify: vi.fn(), notifyUndo: vi.fn() }))
 
 const mockedUseAuth = vi.mocked(useAuth)
 const mockedSubscribeItems = vi.mocked(itemApi.subscribeItems)
@@ -33,6 +38,7 @@ const mockedUncheckItem = vi.mocked(itemApi.uncheckItem)
 const mockedDeleteItem = vi.mocked(itemApi.deleteItem)
 const mockedClearDoneItems = vi.mocked(itemApi.clearDoneItems)
 const mockedNotify = vi.mocked(notify)
+const mockedNotifyUndo = vi.mocked(notifyUndo)
 const mockedSubscribePurchaseMemory = vi.mocked(itemApi.subscribePurchaseMemory)
 const mockedReaddPurchasedItem = vi.mocked(itemApi.readdPurchasedItem)
 
@@ -70,6 +76,18 @@ function makeItem(overrides: Partial<ShoppingItem> = {}): ShoppingItem {
     createdBy: 'uid-1',
     updatedAt: fakeTimestamp(0),
     ...overrides,
+  }
+}
+
+// What clearDoneItems resolves with when `count` done items were deleted.
+function cleared(listId: string, count: number): ClearedDoneItems {
+  return {
+    listId,
+    items: Array.from({ length: count }, (_, i) => ({
+      id: `${listId}-done-${i}`,
+      data: { text: `vec ${i}`, status: 'done' },
+    })),
+    committed: Promise.resolve(),
   }
 }
 
@@ -180,7 +198,10 @@ describe('useAllListsScreen', () => {
     mockedAddItem.mockResolvedValue('item-new')
     mockedUncheckItem.mockResolvedValue(undefined)
     mockedDeleteItem.mockResolvedValue(undefined)
-    mockedClearDoneItems.mockResolvedValue(undefined)
+    mockedClearDoneItems.mockImplementation(async (listId) =>
+      cleared(listId, 0),
+    )
+    mockedNotifyUndo.mockReturnValue(() => {})
   })
 
   afterEach(() => {
@@ -786,14 +807,43 @@ describe('useAllListsScreen', () => {
       }
     })
 
-    it('shows a toast and logs when clearing done items fails for some lists', async () => {
+    it('shows no undo toast when nothing was deleted', async () => {
+      const { result } = renderScreen()
+
+      await act(async () => {
+        await result.current.doneActions.handleClearAllDone()
+      })
+
+      expect(mockedNotifyUndo).not.toHaveBeenCalled()
+      expect(mockedNotify).not.toHaveBeenCalled()
+    })
+
+    it('offers one undo toast counting the items deleted from all lists', async () => {
+      mockedClearDoneItems
+        .mockResolvedValueOnce(cleared('list-1', 2))
+        .mockResolvedValueOnce(cleared('list-2', 0))
+        .mockResolvedValueOnce(cleared('list-3', 3))
+      const { result } = renderScreen()
+
+      await act(async () => {
+        await result.current.doneActions.handleClearAllDone()
+      })
+
+      expect(mockedNotifyUndo).toHaveBeenCalledTimes(1)
+      expect(mockedNotifyUndo).toHaveBeenCalledWith('Vyčistené: 5 položiek', {
+        label: 'Vrátiť',
+        onClick: expect.any(Function),
+      })
+    })
+
+    it('shows a toast and logs when clearing done items fails for some lists, still offering undo for the rest', async () => {
       const consoleErrorSpy = vi
         .spyOn(console, 'error')
         .mockImplementation(() => {})
       mockedClearDoneItems
-        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(cleared('list-1', 1))
         .mockRejectedValueOnce(new Error('boom'))
-        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(cleared('list-3', 0))
       const { result } = renderScreen()
 
       await act(async () => {
@@ -805,6 +855,14 @@ describe('useAllListsScreen', () => {
         'error',
       )
       expect(consoleErrorSpy).toHaveBeenCalled()
+      expect(mockedNotifyUndo).toHaveBeenCalledWith(
+        'Vyčistené: 1 položka',
+        expect.anything(),
+      )
+      expect(mockedNotifyUndo).toHaveBeenCalledWith(
+        'Vyčistené: 1 položka',
+        expect.anything(),
+      )
       consoleErrorSpy.mockRestore()
     })
   })
