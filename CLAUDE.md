@@ -22,7 +22,8 @@ npm run test:rules       # Firestore security rules tests — wraps itself in fi
 npm run test:integration # Firestore integration tests — wraps itself in firebase emulators:exec, needs JDK 21+
 npm run test:emulators   # rules, then integration, inside ONE emulators:exec (what CI runs); they share a projectId so never run them in parallel
 npm run test:e2e        # Playwright — does NOT auto-start emulators; spawns its own dev server via webServer
-npm run seed               # Generates the (one-time, static) family invite code — requires Firestore emulator already running
+npm run setup              # Interactive wizard (scripts/setup.sh): own Firebase project, .env, Google sign-in, deploy, invite code
+npm run seed               # Generates the (one-time, static) family invite code — requires Firestore emulator already running (`-- --production` with GCLOUD_PROJECT for a real project)
 npm run migrate:purchase-memory # One-time back-fill of the Purchase Memory from done Items (emulator by default; `-- --production` with GCLOUD_PROJECT)
 ```
 
@@ -37,6 +38,8 @@ firebase emulators:exec --only firestore,auth "npm run test:e2e"
 `e2e/smoke.spec.ts` is unauthenticated and works without emulators.
 
 `vite.config.ts` declares three Vitest projects (`unit`, `rules`, `integration`) that share its `@/` alias and plugins; the npm scripts select one with `--project` (a bare `npx vitest` would run all three, and the emulator ones would fail without an emulator). They are selected by filename suffix: `**/*.rules.test.ts` and `**/*.integration.test.ts` belong to their emulator projects (the unit project excludes both globs); every other `*.test.ts(x)` is a unit test. A new suite just needs the right suffix. The emulator suites are typechecked via `tsconfig.emulator-tests.json`; the four tsconfigs all extend `tsconfig.base.json`.
+
+`scripts/setup.sh` is how someone else gets their own instance (one Firebase project per Family, nothing shared). It is the `/wizard` skill's template: only the stages below its `STAGES` marker are ours. Every Firebase call in it passes `--project` explicitly and it never reads or writes `.firebaserc`: that file stays committed because the emulators take their project from it (three e2e specs fail without it), so other instances deploy with `--project`. An already existing project must be confirmed by retyping its id, so Enter on the `.env` default can never deploy over a live instance. It deploys with a generated, gitignored `firebase.setup.json` (`firebase.json` + Firestore region + the Google sign-in provider for `firebase deploy --only auth`) and gets Admin credentials for `seed -- --production` from the Firebase CLI login via `scripts/firebase-cli-credentials.mjs`, which reads firebase-tools internals — recheck it after a firebase-tools major upgrade.
 
 Tooling: Prettier (no semicolons, single quotes, 80 cols; markdown not formatted) and ESLint are enforced by a husky pre-commit hook (lint-staged: `eslint --fix` + `prettier --write`, no tests) and by CI (`.github/workflows/ci.yml`: `npm run check`, plus `test:emulators` with Java 21; e2e is not in CI). Node version is pinned in `.nvmrc` (24).
 

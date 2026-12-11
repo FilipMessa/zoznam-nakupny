@@ -18,6 +18,9 @@ dist-ssr
 # Firebase
 .env
 .firebase/
+# Written per instance by scripts/setup.sh
+firebase.setup.json
+.env.backup
 firebase-debug.log
 firestore-debug.log
 

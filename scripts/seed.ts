@@ -7,12 +7,27 @@ import {
   INVITES_COLLECTION_PATH,
 } from '../src/lib/firestorePaths'
 
-if (!process.env.FIRESTORE_EMULATOR_HOST) {
+// Creates the Family document and one invite code:
+//
+//   npm run seed                                                # Firestore emulator
+//   GCLOUD_PROJECT=<project-id> npm run seed -- --production    # real project
+//
+// --production needs Admin SDK credentials (GOOGLE_APPLICATION_CREDENTIALS);
+// scripts/setup.sh provides them from the Firebase CLI login. The project id
+// has no default there on purpose, so a real project is never written to by
+// accident.
+const production = process.argv.includes('--production')
+
+if (!production && !process.env.FIRESTORE_EMULATOR_HOST) {
   process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+}
+const projectId = process.env.GCLOUD_PROJECT ?? 'zoznam-nakupny-dev'
+if (production && !process.env.GCLOUD_PROJECT) {
+  throw new Error('--production needs GCLOUD_PROJECT=<project-id>')
 }
 
 if (getApps().length === 0) {
-  initializeApp({ projectId: 'zoznam-nakupny-dev' })
+  initializeApp({ projectId })
 }
 
 const db = getFirestore()

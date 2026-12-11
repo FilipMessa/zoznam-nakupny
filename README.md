@@ -34,13 +34,31 @@ The screenshots use demo data in the local Firebase emulators.
 - **JDK 21+** for anything that starts the Firebase emulators (`test:rules`, `test:integration`, `test:emulators`, and e2e tests with a signed-in member). Without it, `firebase emulators:exec` fails.
 - **Firebase CLI**, either installed globally (`npm install -g firebase-tools`) or through `npx firebase <command>`. `firebase-tools` is in `devDependencies`, so `npx firebase` works right after `npm install`.
 
-## Firebase project setup
+## Set up your own instance
+
+To run the app for your own family you need your own Firebase project. Nothing is shared with any other copy of the app: you get your own users, database and URL (`https://<project-id>.web.app`). The free Spark plan is enough.
+
+```bash
+git clone https://github.com/FilipMessa/zoznam-nakupny.git
+cd zoznam-nakupny
+npm run setup
+```
+
+`npm run setup` (`scripts/setup.sh`) is an interactive wizard. It asks for a project ID, a region and a contact e-mail, and does the rest: it signs you in to the Firebase CLI, creates the project, the Firestore database and the web app, writes `.env`, turns on Google sign-in, publishes the security rules, builds and deploys the app, and prints an invite code. It needs Node.js 24 and a Google account. You can stop it and run it again; finished steps are skipped or kept.
+
+It writes `.env`, `firebase.setup.json` and `.setup.local`, all gitignored. To publish a later version, run `npm run build && npx firebase deploy --only hosting,firestore --project <project-id>`. Always pass `--project`: the committed `.firebaserc` names the original author's project, which the local emulators use as their namespace.
+
+<details>
+<summary>The same setup by hand</summary>
 
 1. Create a project in the [Firebase Console](https://console.firebase.google.com/).
 2. Under **Authentication**, enable **Google** as a sign-in provider.
 3. Under **Firestore Database**, create a database. Production or test mode doesn't matter, because access is defined by `firestore.rules`.
-4. In the project settings, register a **Web App** and copy its config values (`apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, `appId`). They go into `.env`.
-5. Point the CLI at your project with `firebase use --add`, or edit `.firebaserc` directly.
+4. In the project settings, register a **Web App** and copy its config values (`apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, `appId`). They go into `.env`. Set `VITE_FIREBASE_AUTH_DOMAIN` to `<project-id>.web.app`, and add `https://<project-id>.web.app/__/auth/handler` to the authorized redirect URIs of the project's OAuth web client in the Google Cloud console.
+5. Pass `--project <project-id>` to every `firebase` command (the committed `.firebaserc` names the original author's project).
+6. Deploy (see [Deploy](#deploy)), then create an invite code (see [Invite code](#invite-code-seed-script)).
+
+</details>
 
 ## Environment variables
 
@@ -73,12 +91,18 @@ npm run seed
 `scripts/seed.ts`:
 
 - connects to the Firestore emulator at `127.0.0.1:8080` (it sets `FIRESTORE_EMULATOR_HOST` itself if unset), so the emulator must already be running (`firebase emulators:start` or inside `emulators:exec`),
-- initializes the Firebase Admin SDK with the hard-coded `projectId: 'zoznam-nakupny-dev'`,
+- initializes the Firebase Admin SDK with the emulator project `zoznam-nakupny-dev`,
 - generates a random 32-character hex invite code,
 - creates or merges `families/{FAMILY_ID}` and creates `invites/{inviteCode}` pointing at that family,
 - prints the invite code, which a new member enters in the app when joining.
 
-To use it against a real project, change `projectId` in the script to your project ID and provide Admin SDK credentials (for example `GOOGLE_APPLICATION_CREDENTIALS`).
+Against a real project, `npm run setup` runs it for you. By hand:
+
+```bash
+GCLOUD_PROJECT=<project-id> npm run seed -- --production   # needs Admin SDK credentials (e.g. GOOGLE_APPLICATION_CREDENTIALS)
+```
+
+An invite code never expires and works for everyone who has it, so share it only with your family.
 
 ## Purchase Memory back-fill (one-time)
 
@@ -144,7 +168,7 @@ firebase deploy
 Before `firebase deploy` works you need to:
 
 1. **`firebase login`**: sign in interactively with your Google account. Nothing in this repository can automate this step.
-2. Have `.firebaserc` (or `firebase use <project-id>`) point at the Firebase project you want to deploy to.
+2. Have `.firebaserc` (or `firebase use <project-id>`) point at the Firebase project you want to deploy to. In your own instance, pass `--project <project-id>` instead.
 
 `firebase deploy` without `--only` deploys Hosting (the build from `dist/`), the Firestore rules (`firestore.rules`) and the Firestore indexes (`firestore.indexes.json`).
 
